@@ -4,6 +4,12 @@ export type Operation = 'add' | 'subtract' | null;
 
 export type Denomination = 1 | 2 | 5 | 10 | 20 | 50;
 
+export type WalletOverpayMode = 'correct' | 'accept';
+
+export type BudgetMode = 'none' | 'wallet' | 'custom';
+
+export type WalletCounts = Partial<Record<Denomination, number>>;
+
 export type ProductId =
   | 'bread'
   | 'milk'

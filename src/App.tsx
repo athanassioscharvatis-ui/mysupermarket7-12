@@ -8,8 +8,15 @@ import { RestartModal } from './components/RestartModal';
 import { ShopStage } from './components/ShopStage';
 import { StepBar } from './components/StepBar';
 import { SuccessStage } from './components/SuccessStage';
-import { INITIAL_PRODUCTS } from './data/products';
-import type { BasketAction, Product, Stage } from './types/supermarket';
+import { DEFAULT_CUSTOM_WALLET, INITIAL_PRODUCTS, sumMoneyCounts } from './data/products';
+import type {
+  BasketAction,
+  BudgetMode,
+  Product,
+  Stage,
+  WalletCounts,
+  WalletOverpayMode,
+} from './types/supermarket';
 
 const STAGE_INSTRUCTIONS: Record<Stage, { title: string; subtitle: string }> = {
   shop: {
@@ -22,11 +29,11 @@ const STAGE_INSTRUCTIONS: Record<Stage, { title: string; subtitle: string }> = {
   },
   payment: {
     title: '3. Πλήρωσε στο ταμείο',
-    subtitle: 'Διάλεξε τα χρήματα ώστε να φτάσεις ακριβώς τον στόχο πληρωμής.',
+    subtitle: 'Διάλεξε χρήματα από το πορτοφόλι σου ώστε να φτάνουν για το κόστος της αγοράς.',
   },
   change: {
-    title: '4. Υπολόγισε και σχημάτισε τα ρέστα',
-    subtitle: 'Αφαίρεσε το κόστος της αγοράς από τα χρήματα που πλήρωσες.',
+    title: '4. Υπολόγισε και έλεγξε τα ρέστα',
+    subtitle: 'Αφαίρεσε το κόστος από τα χρήματα που πλήρωσες και έλεγξε αν ο ταμίας σού έδωσε σωστά ρέστα.',
   },
   success: {
     title: 'Η αγορά ολοκληρώθηκε!',
@@ -44,7 +51,14 @@ export default function App() {
   const [caregiverNotice, setCaregiverNotice] = useState('');
 
   const [productLevel, setProductLevel] = useState<number>(13);
-  const [paymentExtra, setPaymentExtra] = useState<number>(0);
+  const [walletOverpayMode, setWalletOverpayMode] = useState<WalletOverpayMode>('correct');
+  const [customWallet, setCustomWallet] = useState<WalletCounts>(() => ({
+    ...DEFAULT_CUSTOM_WALLET,
+  }));
+  const [budgetMode, setBudgetMode] = useState<BudgetMode>('none');
+  const [budgetLimit, setBudgetLimit] = useState<number>(15);
+  const [shoppingListEnabled, setShoppingListEnabled] = useState(false);
+  const [shoppingList, setShoppingList] = useState<Record<string, number>>({});
 
   const [stage, setStage] = useState<Stage>('shop');
   const [basket, setBasket] = useState<Record<string, number>>({});
@@ -139,23 +153,45 @@ export default function App() {
     [products, basket]
   );
 
-  const configLocked = Object.keys(basket).length > 0;
+  const activeBudget = useMemo<number | null>(() => {
+    if (budgetMode === 'none') return null;
+    if (budgetMode === 'wallet') return sumMoneyCounts(customWallet);
+    return budgetLimit;
+  }, [budgetMode, customWallet, budgetLimit]);
 
   const handleToggleProductEnabled = (id: string) => {
+    const targetProduct = products.find((p) => p.id === id);
+    const isCurrentlyEnabled = enabledProductIds.has(id);
+
+    if (isCurrentlyEnabled && enabledProductIds.size <= 1) {
+      setCaregiverNotice('Πρέπει να παραμείνει ενεργό τουλάχιστον 1 προϊόν στο κατάστημα.');
+      return;
+    }
+
     setEnabledProductIds((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) {
-        if (next.size <= 1) {
-          setCaregiverNotice('Πρέπει να παραμείνει ενεργό τουλάχιστον 1 προϊόν στο κατάστημα.');
-          return prev;
-        }
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      setCaregiverNotice('');
+      if (isCurrentlyEnabled) next.delete(id);
+      else next.add(id);
       return next;
     });
+
+    if (isCurrentlyEnabled && targetProduct) {
+      setBasket((prev) => {
+        if (!(targetProduct.name in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[targetProduct.name];
+        return copy;
+      });
+      setBasketHistory((prev) => prev.filter((action) => action.name !== targetProduct.name));
+      setShoppingList((prev) => {
+        if (!(id in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+    }
+
+    setCaregiverNotice('');
   };
 
   const handleProductPriceChange = (id: string, price: number) => {
@@ -209,7 +245,25 @@ export default function App() {
       stopSpeech();
       return;
     }
-    const { title, subtitle } = STAGE_INSTRUCTIONS[stage];
+    let { title, subtitle } = STAGE_INSTRUCTIONS[stage];
+
+    if (stage === 'shop') {
+      const listItemsText = shoppingListEnabled
+        ? products
+            .filter((p) => (shoppingList[p.id] || 0) > 0)
+            .map((p) => `${shoppingList[p.id]} ${p.name}`)
+            .join(', ')
+        : '';
+      const extraParts: string[] = [];
+      if (listItemsText) extraParts.push(`Λίστα αγορών: ${listItemsText}.`);
+      if (activeBudget !== null) {
+        extraParts.push(`Προϋπολογισμός: μέχρι ${activeBudget} ευρώ.`);
+      }
+      if (extraParts.length > 0) {
+        subtitle = `${subtitle} ${extraParts.join(' ')}`;
+      }
+    }
+
     const text = `${title}. ${subtitle}`;
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'el-GR';
@@ -254,9 +308,20 @@ export default function App() {
             speechSupported={speechSupported}
             speaking={speaking}
             onToggleSpeak={handleToggleSpeak}
-            configLocked={configLocked}
-            paymentExtra={paymentExtra}
-            onPaymentExtraChange={setPaymentExtra}
+            walletOverpayMode={walletOverpayMode}
+            onWalletOverpayModeChange={setWalletOverpayMode}
+            customWallet={customWallet}
+            onCustomWalletChange={setCustomWallet}
+            budgetMode={budgetMode}
+            onBudgetModeChange={setBudgetMode}
+            budgetLimit={budgetLimit}
+            onBudgetLimitChange={setBudgetLimit}
+            activeBudget={activeBudget}
+            shoppingListEnabled={shoppingListEnabled}
+            onToggleShoppingList={setShoppingListEnabled}
+            shoppingList={shoppingList}
+            onShoppingListChange={setShoppingList}
+            visibleProducts={visibleProducts}
             products={products}
             enabledProductIds={enabledProductIds}
             onToggleProductEnabled={handleToggleProductEnabled}
@@ -302,6 +367,10 @@ export default function App() {
             allProducts={products}
             basket={basket}
             basketHistory={basketHistory}
+            basketTotal={basketTotal}
+            activeBudget={activeBudget}
+            shoppingListEnabled={shoppingListEnabled}
+            shoppingList={shoppingList}
             productLevel={productLevel}
             simpleView={simpleView}
             onProductLevelChange={setProductLevel}
@@ -336,8 +405,10 @@ export default function App() {
             key={paymentKey}
             ref={stage === 'payment' ? stageHeadingRef : undefined}
             total={basketTotal}
-            paymentExtra={paymentExtra}
+            walletOverpayMode={walletOverpayMode}
+            wallet={customWallet}
             onBackToCalculation={() => navigateToStage('calculation')}
+            onBackToShop={() => navigateToStage('shop')}
             onPaymentComplete={(paid) => {
               setPaidAmount(paid);
               setChangeKey((k) => k + 1);
@@ -361,6 +432,11 @@ export default function App() {
         {stage === 'success' && (
           <SuccessStage
             ref={stageHeadingRef}
+            allProducts={products}
+            basket={basket}
+            total={basketTotal}
+            paid={paidAmount}
+            simpleView={simpleView}
             onNewPurchase={() => setRestartOpen(true)}
           />
         )}

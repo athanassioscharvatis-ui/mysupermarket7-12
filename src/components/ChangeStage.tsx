@@ -1,12 +1,13 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import {
-  DENOMINATIONS,
+  buildCashierChangeOffer,
   formatEuro,
   HINTS,
   isNonNegativeIntegerInput,
-  sumMoneyCounts,
+  type CashierOffer,
+  type CashierScenario,
 } from '../data/products';
-import type { Denomination, FeedbackState, Operation } from '../types/supermarket';
+import type { FeedbackState, Operation } from '../types/supermarket';
 import { EuroVisual } from './EuroVisual';
 
 interface ChangeStageProps {
@@ -34,13 +35,33 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
     const [hintShownText, setHintShownText] = useState('');
 
     const [equationSolved, setEquationSolved] = useState(false);
-    const [changeCounts, setChangeCounts] = useState<Partial<Record<Denomination, number>>>({});
-    const [changeHistory, setChangeHistory] = useState<Denomination[]>([]);
-    const [madeFeedback, setMadeFeedback] = useState<FeedbackState | null>(null);
-    const [madeSolved, setMadeSolved] = useState(false);
 
-    const makeChangeRef = useRef<HTMLDivElement>(null);
-    const makeChangeHeadingRef = useRef<HTMLHeadingElement>(null);
+    const [cashierOffer, setCashierOffer] = useState<CashierOffer | null>(null);
+    const [countedIndices, setCountedIndices] = useState<Set<number>>(() => new Set());
+    const [cashierOfferedInput, setCashierOfferedInput] = useState('');
+    const [cashierVerdict, setCashierVerdict] = useState<CashierScenario | null>(null);
+    const [cashierDiffInput, setCashierDiffInput] = useState('');
+    const [cashierFeedback, setCashierFeedback] = useState<FeedbackState | null>(null);
+    const [cashierHintVisible, setCashierHintVisible] = useState(false);
+    const [cashierHintIndex, setCashierHintIndex] = useState(0);
+    const [cashierHintText, setCashierHintText] = useState('');
+    const [cashierSolved, setCashierSolved] = useState(false);
+
+    const cashierCheckRef = useRef<HTMLDivElement>(null);
+    const cashierHeadingRef = useRef<HTMLHeadingElement>(null);
+
+    const resetCashierState = (offer: CashierOffer | null) => {
+      setCashierOffer(offer);
+      setCountedIndices(new Set());
+      setCashierOfferedInput('');
+      setCashierVerdict(null);
+      setCashierDiffInput('');
+      setCashierFeedback(null);
+      setCashierHintVisible(false);
+      setCashierHintIndex(0);
+      setCashierHintText('');
+      setCashierSolved(false);
+    };
 
     useEffect(() => {
       setChangeOperation(null);
@@ -52,13 +73,8 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       setHintIndex(0);
       setHintShownText('');
       setEquationSolved(false);
-      setChangeCounts({});
-      setChangeHistory([]);
-      setMadeFeedback(null);
-      setMadeSolved(false);
+      resetCashierState(null);
     }, [paid, total]);
-
-    const madeAmount = sumMoneyCounts(changeCounts);
 
     const resetHints = () => {
       setHintVisible(false);
@@ -66,11 +82,25 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       setHintShownText('');
     };
 
+    const focusSection = (
+      container: HTMLDivElement | null,
+      heading: HTMLHeadingElement | null
+    ) => {
+      requestAnimationFrame(() => {
+        const reducedMotion =
+          simpleView || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        container?.scrollIntoView({
+          behavior: reducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        });
+        heading?.focus({ preventScroll: true });
+      });
+    };
+
     const handleSelectOperation = (op: 'add' | 'subtract') => {
       setChangeOperation(op);
       setEquationSolved(false);
-      setMadeSolved(false);
-      setMadeFeedback(null);
+      resetCashierState(null);
 
       if (op === 'subtract') {
         resetHints();
@@ -142,86 +172,145 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
 
       resetHints();
       setEquationSolved(true);
-      setChangeCounts({});
-      setChangeHistory([]);
-      setMadeFeedback(null);
 
       if (change === 0) {
+        resetCashierState(null);
         setChangeFeedback({
           message:
             'Σωστά! Επειδή πλήρωσες ακριβώς το κόστος, τα ρέστα είναι 0 € και δεν χρειάζεται να πάρεις χρήματα.',
           good: true,
         });
-        setMadeSolved(true);
         return;
       }
 
+      resetCashierState(buildCashierChangeOffer(change));
       setChangeFeedback({
-        message: 'Σωστά! Τώρα σχημάτισε τα ρέστα με χρήματα.',
+        message: 'Σωστά! Τώρα έλεγξε τα ρέστα που σου έδωσε ο ταμίας.',
         good: true,
       });
-      setMadeSolved(false);
-      requestAnimationFrame(() => {
-        const reducedMotion =
-          simpleView || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        makeChangeRef.current?.scrollIntoView({
-          behavior: reducedMotion ? 'auto' : 'smooth',
-          block: 'start',
-        });
-        makeChangeHeadingRef.current?.focus({ preventScroll: true });
+      focusSection(cashierCheckRef.current, cashierHeadingRef.current);
+    };
+
+    const handleToggleCountedItem = (index: number) => {
+      setCountedIndices((prev) => {
+        const next = new Set(prev);
+        if (next.has(index)) next.delete(index);
+        else next.add(index);
+        return next;
       });
     };
 
-    const handleAddChangeMoney = (denom: Denomination) => {
-      setChangeCounts((prev) => ({ ...prev, [denom]: (prev[denom] || 0) + 1 }));
-      setChangeHistory((prev) => [...prev, denom]);
-      setMadeFeedback(null);
-      setMadeSolved(false);
-    };
-
-    const handleUndoChangeMoney = () => {
-      if (changeHistory.length === 0) return;
-      const last = changeHistory[changeHistory.length - 1];
-      setChangeHistory((prev) => prev.slice(0, -1));
-      setChangeCounts((prev) => {
-        const nextCount = (prev[last] || 0) - 1;
-        const copy = { ...prev };
-        if (nextCount <= 0) delete copy[last];
-        else copy[last] = nextCount;
-        return copy;
-      });
-      setMadeFeedback(null);
-      setMadeSolved(false);
-    };
-
-    const handleClearChangeMoney = () => {
-      setChangeCounts({});
-      setChangeHistory([]);
-      setMadeFeedback(null);
-      setMadeSolved(false);
-    };
-
-    const handleCheckMadeChange = () => {
-      if (madeAmount === change) {
-        setMadeFeedback({
-          message: 'Μπράβο! Σχημάτισες ακριβώς τα ρέστα.',
-          good: true,
-        });
-        setMadeSolved(true);
-      } else if (madeAmount < change) {
-        setMadeFeedback({
-          message: 'Δεν έχεις φτάσει ακόμη το ποσό των ρέστων. Πρόσθεσε χρήματα.',
-          good: false,
-        });
-        setMadeSolved(false);
-      } else {
-        setMadeFeedback({
-          message: 'Έχεις βάλει περισσότερα χρήματα από τα ρέστα. Καθάρισε και ξαναδοκίμασε.',
-          good: false,
-        });
-        setMadeSolved(false);
+    const handleSelectVerdict = (verdict: CashierScenario) => {
+      setCashierVerdict(verdict);
+      setCashierFeedback(null);
+      setCashierSolved(false);
+      if (verdict === 'exact') {
+        setCashierDiffInput('');
       }
     };
+
+    const handleShowCashierHint = () => {
+      const hints = HINTS.cashierCheck;
+      const idx = Math.min(cashierHintIndex, hints.length - 1);
+      setCashierHintText(hints[idx]);
+      setCashierHintIndex((prev) => prev + 1);
+    };
+
+    const handleCheckCashierOffer = () => {
+      if (!cashierOffer) return;
+
+      if (!isNonNegativeIntegerInput(cashierOfferedInput)) {
+        setCashierHintVisible(true);
+        setCashierFeedback({
+          message: 'Γράψε πρώτα πόσα € σου έδωσε ο ταμίας.',
+          good: false,
+        });
+        setCashierSolved(false);
+        return;
+      }
+
+      const enteredOffered = Number(cashierOfferedInput.trim());
+      if (enteredOffered !== cashierOffer.offeredTotal) {
+        setCashierHintVisible(true);
+        setCashierFeedback({
+          message:
+            'Έλεγξε ξανά το μέτρημα. Πάτησε κάθε νόμισμα και χαρτονόμισμα για να τα μετρήσεις ένα-ένα.',
+          good: false,
+        });
+        setCashierSolved(false);
+        return;
+      }
+
+      if (!cashierVerdict) {
+        setCashierFeedback({
+          message: 'Διάλεξε αν τα ρέστα είναι σωστά, λιγότερα ή περισσότερα.',
+          good: false,
+        });
+        setCashierSolved(false);
+        return;
+      }
+
+      if (cashierVerdict !== cashierOffer.scenario) {
+        setCashierHintVisible(true);
+        setCashierFeedback({
+          message: `Σύγκρινε τα ${formatEuro(cashierOffer.offeredTotal)} που σου έδωσε με τα ${formatEuro(change)} που έπρεπε να πάρεις.`,
+          good: false,
+        });
+        setCashierSolved(false);
+        return;
+      }
+
+      if (cashierOffer.scenario !== 'exact') {
+        if (!isNonNegativeIntegerInput(cashierDiffInput)) {
+          setCashierHintVisible(true);
+          setCashierFeedback({
+            message:
+              cashierOffer.scenario === 'less'
+                ? 'Συμπλήρωσε πόσα € λείπουν από τα ρέστα.'
+                : 'Συμπλήρωσε πόσα € περισσεύουν από τα ρέστα.',
+            good: false,
+          });
+          setCashierSolved(false);
+          return;
+        }
+
+        const enteredDiff = Number(cashierDiffInput.trim());
+        if (enteredDiff !== cashierOffer.diff) {
+          setCashierHintVisible(true);
+          setCashierFeedback({
+            message: `Βρες τη διαφορά ανάμεσα στα ${formatEuro(change)} (σωστά ρέστα) και στα ${formatEuro(cashierOffer.offeredTotal)} (ποσό ταμία).`,
+            good: false,
+          });
+          setCashierSolved(false);
+          return;
+        }
+      }
+
+      setCashierHintVisible(false);
+      setCashierSolved(true);
+      if (cashierOffer.scenario === 'exact') {
+        setCashierFeedback({
+          message: `Μπράβο! Έλεγξες σωστά ότι ο ταμίας σού έδωσε ακριβώς ${formatEuro(change)}.`,
+          good: true,
+        });
+      } else if (cashierOffer.scenario === 'less') {
+        setCashierFeedback({
+          message: `Μπράβο! Κατάλαβες ότι ο ταμίας σού έδωσε ${formatEuro(cashierOffer.offeredTotal)} αντί για ${formatEuro(change)} — λείπουν ${formatEuro(cashierOffer.diff)}.`,
+          good: true,
+        });
+      } else {
+        setCashierFeedback({
+          message: `Μπράβο! Κατάλαβες ότι ο ταμίας σού έδωσε ${formatEuro(cashierOffer.offeredTotal)} αντί για ${formatEuro(change)} — περισσεύουν ${formatEuro(cashierOffer.diff)}.`,
+          good: true,
+        });
+      }
+    };
+
+    const handleNewCashierTrial = () => {
+      resetCashierState(buildCashierChangeOffer(change));
+    };
+
+    const showCashierCheck = equationSolved && change > 0 && cashierOffer !== null;
 
     return (
       <section id="changeStage" className="stage stage-focus-enter">
@@ -232,10 +321,10 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
               tabIndex={-1}
               className="mb-1 text-[clamp(1.65rem,3.2vw,2.35rem)] font-black tracking-[-0.035em] [text-wrap:balance]"
             >
-              4. Υπολόγισε και σχημάτισε τα ρέστα
+              4. Υπολόγισε και έλεγξε τα ρέστα
             </h2>
             <p className="m-0 text-[var(--muted)]">
-              Αφαίρεσε το κόστος της αγοράς από τα χρήματα που πλήρωσες.
+              Αφαίρεσε το κόστος από τα χρήματα που πλήρωσες και έλεγξε αν ο ταμίας σού έδωσε σωστά ρέστα.
             </p>
           </div>
           <button
@@ -250,7 +339,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
 
         <div
           className={`surface-shadow mx-auto max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7 ${
-            equationSolved && change > 0 ? 'opacity-90' : 'focus-panel'
+            showCashierCheck ? 'opacity-90' : 'focus-panel'
           }`}
         >
           <details className="mb-5 rounded-xl border border-[#ddd6fe] bg-[#f7f5ff] px-4 py-3">
@@ -331,7 +420,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                   onChange={(e) => {
                     setPaidInput(e.target.value);
                     setEquationSolved(false);
-                    setMadeSolved(false);
+                    resetCashierState(null);
                   }}
                   className="min-h-[64px] w-[110px] rounded-xl border-2 border-[var(--brand)] bg-white px-3 py-2 text-center text-[1.4rem] font-black tabular-nums text-[var(--brand-dark)]"
                 />
@@ -349,7 +438,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                   onChange={(e) => {
                     setCostInput(e.target.value);
                     setEquationSolved(false);
-                    setMadeSolved(false);
+                    resetCashierState(null);
                   }}
                   className="min-h-[64px] w-[110px] rounded-xl border-2 border-[var(--brand)] bg-white px-3 py-2 text-center text-[1.4rem] font-black tabular-nums text-[var(--brand-dark)]"
                 />
@@ -368,7 +457,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                   onChange={(e) => {
                     setAnswerInput(e.target.value);
                     setEquationSolved(false);
-                    setMadeSolved(false);
+                    resetCashierState(null);
                   }}
                   className="min-h-[64px] w-[110px] rounded-xl border-2 border-[var(--brand)] bg-white px-3 py-2 text-center text-[1.4rem] font-black tabular-nums text-[var(--brand-dark)]"
                 />
@@ -386,13 +475,18 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
             </button>
 
             {equationSolved && change === 0 && (
-              <button
-                type="button"
-                onClick={onCompleteSuccess}
-                className="min-h-[48px] rounded-xl bg-[var(--success)] px-5 py-2.5 font-black text-white shadow-[0_7px_15px_rgba(21,128,61,0.2)] transition hover:bg-[#166534]"
-              >
-                Ολοκλήρωση αγοράς
-              </button>
+              <div className="flex flex-col items-start gap-2">
+                <button
+                  type="button"
+                  onClick={onCompleteSuccess}
+                  className="min-h-[48px] rounded-xl bg-[var(--success)] px-5 py-2.5 font-black text-white shadow-[0_7px_15px_rgba(21,128,61,0.2)] transition hover:bg-[#166534]"
+                >
+                  Ολοκλήρωση αγοράς
+                </button>
+                <p className="m-0 text-[0.86rem] font-semibold text-[var(--muted)]">
+                  Για εξάσκηση στον έλεγχο ρέστων, επίλεξε «Επιπλέον ποσό πληρωμής» από τις Ρυθμίσεις εκπαιδευτικού.
+                </p>
+              </div>
             )}
           </div>
 
@@ -431,117 +525,222 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
           )}
         </div>
 
-        {equationSolved && change > 0 && (
+        {showCashierCheck && cashierOffer && (
           <div
-            ref={makeChangeRef}
+            ref={cashierCheckRef}
             className="surface-shadow focus-panel stage-focus-enter scroll-mt-4 mx-auto mt-6 max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7"
           >
             <h2
-              ref={makeChangeHeadingRef}
+              ref={cashierHeadingRef}
               tabIndex={-1}
               className="mb-1 text-[1.45rem] font-black"
             >
-              Σχημάτισε τα ρέστα
+              Έλεγξε τα ρέστα που σου έδωσε ο ταμίας
             </h2>
             <p className="mb-4 text-[var(--muted)]">
-              Πάτησε στα χρήματα για να φτιάξεις ακριβώς το ποσό των ρέστων ({formatEuro(change)}).
+              Έπρεπε να πάρεις <strong className="text-[var(--brand-dark)]">{formatEuro(change)}</strong>.
+              Μέτρησε τα χρήματα που σου έδωσε ο ταμίας (πάτησε πάνω τους αν θέλεις να τα σημειώνεις).
             </p>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {DENOMINATIONS.map((denom) => {
-                const count = changeCounts[denom] || 0;
+            <div
+              className="mb-5 grid grid-cols-2 gap-3 rounded-2xl border border-[#dde2ef] bg-[#f7f9ff] p-3.5 sm:grid-cols-3"
+              aria-label="Χρήματα που έδωσε ο ταμίας"
+            >
+              {cashierOffer.items.map((denom, idx) => {
+                const isCounted = countedIndices.has(idx);
                 return (
                   <button
-                    key={denom}
+                    key={`${denom}-${idx}`}
                     type="button"
-                    aria-pressed={count > 0}
-                    aria-label={`Προσθήκη ${denom} ευρώ`}
-                    onClick={() => handleAddChangeMoney(denom)}
-                    className={`flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2.5 py-3.5 transition ${
-                      count > 0
-                        ? 'border-[var(--brand)] bg-[#f4f1ff] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
-                        : 'border-[#dde2ef] bg-[#fbfdfc] hover:-translate-y-0.5 hover:border-[#aaa1f3] hover:bg-[#f4f1ff]'
+                    aria-pressed={isCounted}
+                    aria-label={`${denom} ευρώ${isCounted ? ' — μετρήθηκε' : ''}`}
+                    onClick={() => handleToggleCountedItem(idx)}
+                    className={`flex min-h-[175px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2.5 py-3 transition ${
+                      isCounted
+                        ? 'border-[var(--success)] bg-[var(--success-soft)] shadow-[inset_0_0_0_1px_var(--success)]'
+                        : 'border-[#dde2ef] bg-white hover:border-[#aaa1f3]'
                     }`}
                   >
-                    <EuroVisual value={denom} />
-                    <span className="text-[1.45rem] font-black leading-none tabular-nums text-[var(--brand-dark)]">
+                    <div className="flex w-full items-center justify-center rounded-xl bg-white/85 px-2 py-1.5 ring-1 ring-inset ring-slate-200/70">
+                      <EuroVisual value={denom} />
+                    </div>
+                    <span className="text-[1.35rem] font-black leading-none tabular-nums text-[var(--brand-dark)]">
                       {denom} €
                     </span>
-                    <small className="text-[0.95rem] font-extrabold text-[var(--muted)]">
-                      {count > 0 ? `Επιλέχθηκαν: ${count}` : 'Προσθήκη'}
+                    <small
+                      className={`text-[0.88rem] font-extrabold ${
+                        isCounted ? 'text-[var(--success)]' : 'text-[var(--muted)]'
+                      }`}
+                    >
+                      {isCounted ? '✓ Μετρήθηκε' : 'Πάτησε για μέτρημα'}
                     </small>
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-5 rounded-xl bg-[#f3f5ff] px-4 py-3">
-              Έχεις σχηματίσει:{' '}
-              <strong className="text-[1.35rem] font-black tabular-nums text-[var(--brand-dark)]">
-                {formatEuro(madeAmount)}
-              </strong>
+            <div className="mb-5">
+              <label
+                htmlFor="cashierOfferedTotal"
+                className="mb-2 block font-extrabold text-[var(--ink)]"
+              >
+                1. Πόσα € σου έδωσε ο ταμίας;
+              </label>
+              <div className="flex items-center gap-2.5">
+                <input
+                  id="cashierOfferedTotal"
+                  type="number"
+                  min={0}
+                  step={1}
+                  inputMode="numeric"
+                  placeholder="?"
+                  value={cashierOfferedInput}
+                  onChange={(e) => {
+                    setCashierOfferedInput(e.target.value);
+                    setCashierSolved(false);
+                    setCashierFeedback(null);
+                  }}
+                  className="min-h-[60px] w-[130px] rounded-xl border-2 border-[var(--brand)] bg-white px-3 py-2 text-center text-[1.4rem] font-black tabular-nums text-[var(--brand-dark)]"
+                />
+                <span className="text-[1.4rem] font-black text-[var(--ink)]">€</span>
+              </div>
             </div>
 
-            <p
-              aria-live="polite"
-              aria-atomic="true"
-              className="my-3 rounded-lg border border-[#c9d3f8] bg-[#f2f4ff] px-3.5 py-2.5 text-[1.1rem] font-black tabular-nums text-[var(--brand-dark)]"
-            >
-              {changeHistory.length > 0
-                ? `${changeHistory.map(formatEuro).join(' + ')} = ${formatEuro(madeAmount)}`
-                : 'Η πρόσθεση των χρημάτων θα εμφανιστεί εδώ.'}
-            </p>
-
-            <div className="mb-3 flex flex-wrap gap-2.5">
-              <button
-                type="button"
-                onClick={handleUndoChangeMoney}
-                disabled={changeHistory.length === 0}
-                className="min-h-[48px] rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2.5 font-black text-[var(--ink)] transition hover:bg-[#e5e8f0] disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                ↶ Αναίρεση τελευταίου
-              </button>
-              <button
-                type="button"
-                onClick={handleClearChangeMoney}
-                className="min-h-[48px] rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2.5 font-black text-[var(--ink)] transition hover:bg-[#e5e8f0]"
-              >
-                Καθάρισε τα χρήματα
-              </button>
+            <div className="mb-5">
+              <p className="mb-2.5 font-extrabold text-[var(--ink)]">
+                2. Τι παρατηρείς για τα ρέστα;
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <button
+                  type="button"
+                  aria-pressed={cashierVerdict === 'exact'}
+                  onClick={() => handleSelectVerdict('exact')}
+                  className={`min-h-[52px] rounded-xl border-2 px-3.5 py-2.5 text-[0.95rem] font-black transition ${
+                    cashierVerdict === 'exact'
+                      ? 'border-[var(--success)] bg-[var(--success-soft)] text-[var(--success)] shadow-[inset_0_0_0_1px_var(--success)]'
+                      : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  }`}
+                >
+                  ✓ Είναι σωστά
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={cashierVerdict === 'less'}
+                  onClick={() => handleSelectVerdict('less')}
+                  className={`min-h-[52px] rounded-xl border-2 px-3.5 py-2.5 text-[0.95rem] font-black transition ${
+                    cashierVerdict === 'less'
+                      ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
+                      : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  }`}
+                >
+                  ↓ Μου έδωσε λιγότερα
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={cashierVerdict === 'more'}
+                  onClick={() => handleSelectVerdict('more')}
+                  className={`min-h-[52px] rounded-xl border-2 px-3.5 py-2.5 text-[0.95rem] font-black transition ${
+                    cashierVerdict === 'more'
+                      ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
+                      : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  }`}
+                >
+                  ↑ Μου έδωσε περισσότερα
+                </button>
+              </div>
             </div>
+
+            {(cashierVerdict === 'less' || cashierVerdict === 'more') && (
+              <div className="mb-5">
+                <label
+                  htmlFor="cashierDiffInput"
+                  className="mb-2 block font-extrabold text-[var(--ink)]"
+                >
+                  {cashierVerdict === 'less' ? '3. Πόσα € λείπουν;' : '3. Πόσα € περισσεύουν;'}
+                </label>
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="cashierDiffInput"
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    placeholder="?"
+                    value={cashierDiffInput}
+                    onChange={(e) => {
+                      setCashierDiffInput(e.target.value);
+                      setCashierSolved(false);
+                      setCashierFeedback(null);
+                    }}
+                    className="min-h-[60px] w-[130px] rounded-xl border-2 border-[var(--brand)] bg-white px-3 py-2 text-center text-[1.4rem] font-black tabular-nums text-[var(--brand-dark)]"
+                  />
+                  <span className="text-[1.4rem] font-black text-[var(--ink)]">€</span>
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                onClick={handleCheckMadeChange}
+                onClick={handleCheckCashierOffer}
                 className="min-h-[48px] rounded-xl bg-[var(--brand)] px-5 py-2.5 font-black text-white shadow-[0_7px_15px_rgba(66,99,235,0.2)] transition hover:bg-[var(--brand-dark)]"
               >
-                Έλεγχος χρημάτων
+                Έλεγχος ταμία
               </button>
 
-              {madeSolved && (
-                <button
-                  type="button"
-                  onClick={onCompleteSuccess}
-                  className="min-h-[48px] rounded-xl bg-[var(--success)] px-5 py-2.5 font-black text-white shadow-[0_7px_15px_rgba(21,128,61,0.2)] transition hover:bg-[#166534]"
-                >
-                  Ολοκλήρωση αγοράς
-                </button>
+              {cashierSolved && (
+                <>
+                  <button
+                    type="button"
+                    onClick={onCompleteSuccess}
+                    className="min-h-[48px] rounded-xl bg-[var(--success)] px-5 py-2.5 font-black text-white shadow-[0_7px_15px_rgba(21,128,61,0.2)] transition hover:bg-[#166534]"
+                  >
+                    Ολοκλήρωση αγοράς
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNewCashierTrial}
+                    className="min-h-[48px] rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2.5 font-black text-[var(--ink)] transition hover:bg-[#e5e8f0]"
+                  >
+                    ↻ Άλλο παράδειγμα ταμία
+                  </button>
+                </>
               )}
             </div>
 
             <p
               aria-live="polite"
-              className={`mt-3 min-h-[1.5em] font-extrabold ${
-                madeFeedback
-                  ? madeFeedback.good
+              className={`mt-3.5 min-h-[1.5em] font-extrabold ${
+                cashierFeedback
+                  ? cashierFeedback.good
                     ? 'text-[var(--success)]'
                     : 'text-[#c2410c]'
                   : ''
               }`}
             >
-              {madeFeedback?.message ?? ''}
+              {cashierFeedback?.message ?? ''}
             </p>
+
+            {cashierHintVisible && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={handleShowCashierHint}
+                  disabled={cashierHintIndex >= HINTS.cashierCheck.length}
+                  className="min-h-[46px] rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2 font-black text-[var(--ink)] transition hover:bg-[#e5e8f0] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Χρειάζομαι βοήθεια
+                </button>
+                {cashierHintText && (
+                  <p
+                    aria-live="polite"
+                    className="mt-2.5 rounded-lg border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3.5 py-2.5 font-extrabold text-[var(--warn-text)]"
+                  >
+                    {cashierHintText}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
       </section>
