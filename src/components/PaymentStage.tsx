@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useState } from 'react';
+import { forwardRef, useEffect, useMemo, useState } from 'react';
 import {
   analyzeWalletForTarget,
   DENOMINATIONS,
@@ -23,6 +23,11 @@ interface PaymentStageProps {
   onPaymentComplete: (paidAmount: number) => void;
 }
 
+interface WalletPiece {
+  id: string;
+  denom: Denomination;
+}
+
 export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
   function PaymentStage(
     {
@@ -35,9 +40,47 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
     },
     headingRef
   ) {
-    const [counts, setCounts] = useState<WalletCounts>({});
-    const [history, setHistory] = useState<Denomination[]>([]);
+    const [selectedOrder, setSelectedOrder] = useState<string[]>([]);
     const [feedback, setFeedback] = useState<FeedbackState | null>(null);
+
+    useEffect(() => {
+      setSelectedOrder([]);
+      setFeedback(null);
+    }, [wallet, total]);
+
+    const walletPieces = useMemo<WalletPiece[]>(() => {
+      const pieces: WalletPiece[] = [];
+      for (const denom of DENOMINATIONS) {
+        const count = wallet[denom] || 0;
+        for (let i = 0; i < count; i++) {
+          pieces.push({ id: `${denom}-${i}`, denom });
+        }
+      }
+      return pieces;
+    }, [wallet]);
+
+    const pieceById = useMemo(() => {
+      const map: Record<string, Denomination> = {};
+      for (const piece of walletPieces) {
+        map[piece.id] = piece.denom;
+      }
+      return map;
+    }, [walletPieces]);
+
+    const selectedSet = useMemo(() => new Set(selectedOrder), [selectedOrder]);
+
+    const history = useMemo(
+      () => selectedOrder.map((id) => pieceById[id]).filter((d): d is Denomination => Boolean(d)),
+      [selectedOrder, pieceById]
+    );
+
+    const counts = useMemo<WalletCounts>(() => {
+      const result: WalletCounts = {};
+      for (const denom of history) {
+        result[denom] = (result[denom] || 0) + 1;
+      }
+      return result;
+    }, [history]);
 
     const paid = sumMoneyCounts(counts);
     const walletTotal = sumMoneyCounts(wallet);
@@ -48,37 +91,21 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
       [wallet, total]
     );
 
-    const displayedDenominations = useMemo(
-      () => DENOMINATIONS.filter((d) => (wallet[d] || 0) > 0),
-      [wallet]
-    );
-
-    const handleAddMoney = (denom: Denomination) => {
-      const available = wallet[denom] || 0;
-      const used = counts[denom] || 0;
-      if (used >= available) return;
-      setCounts((prev) => ({ ...prev, [denom]: (prev[denom] || 0) + 1 }));
-      setHistory((prev) => [...prev, denom]);
+    const handleTogglePiece = (pieceId: string) => {
+      setSelectedOrder((prev) =>
+        prev.includes(pieceId) ? prev.filter((id) => id !== pieceId) : [...prev, pieceId]
+      );
       setFeedback(null);
     };
 
     const handleUndoMoney = () => {
-      if (history.length === 0) return;
-      const last = history[history.length - 1];
-      setHistory((prev) => prev.slice(0, -1));
-      setCounts((prev) => {
-        const nextCount = (prev[last] || 0) - 1;
-        const copy = { ...prev };
-        if (nextCount <= 0) delete copy[last];
-        else copy[last] = nextCount;
-        return copy;
-      });
+      if (selectedOrder.length === 0) return;
+      setSelectedOrder((prev) => prev.slice(0, -1));
       setFeedback(null);
     };
 
     const handleClearMoney = () => {
-      setCounts({});
-      setHistory([]);
+      setSelectedOrder([]);
       setFeedback(null);
     };
 
@@ -114,7 +141,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
         setFeedback({
           message:
             redundant !== null
-              ? `Έδωσες παραπάνω χρήματα απ' όσα χρειάζονται. Μπορείς να αφαιρέσεις τα ${formatEuro(redundant)} και πάλι φτάνουν!`
+              ? `Έδωσες παραπάνω χρήματα απ' όσα χρειάζονται. Μπορείς να αφαιρέσεις το ${formatEuro(redundant)} και πάλι φτάνουν!`
               : `Στο πορτοφόλι σου υπάρχει μικρότερο ποσό (${formatEuro(walletAnalysis.minPayable)}) που φτάνει για να πληρώσεις!`,
           good: false,
         });
@@ -179,37 +206,37 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {displayedDenominations.map((denom) => {
-                  const selectedCount = counts[denom] || 0;
-                  const maxAvailable = wallet[denom] || 0;
-                  const remaining = maxAvailable - selectedCount;
-                  const exhausted = remaining <= 0;
-
+              <div
+                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                aria-label="Χρήματα στο πορτοφόλι"
+              >
+                {walletPieces.map((piece) => {
+                  const isSelected = selectedSet.has(piece.id);
                   return (
                     <button
-                      key={denom}
+                      key={piece.id}
                       type="button"
-                      disabled={exhausted}
-                      aria-pressed={selectedCount > 0}
-                      aria-label={`Προσθήκη ${denom} ευρώ (διαθέσιμα ${remaining})`}
-                      onClick={() => handleAddMoney(denom)}
-                      className={`flex min-h-[190px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2.5 py-3.5 transition ${
-                        exhausted
-                          ? 'cursor-not-allowed border-[var(--line)] bg-[#f1f3f8] opacity-45'
-                          : selectedCount > 0
-                            ? 'border-[var(--brand)] bg-[#f4f1ff] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
-                            : 'border-[#dde2ef] bg-[#fbfdfc] hover:-translate-y-0.5 hover:border-[#aaa1f3] hover:bg-[#f4f1ff]'
+                      aria-pressed={isSelected}
+                      aria-label={`${piece.denom} ευρώ${isSelected ? ' — επιλέχθηκε για πληρωμή' : ''}`}
+                      onClick={() => handleTogglePiece(piece.id)}
+                      className={`flex min-h-[185px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2.5 py-3.5 transition ${
+                        isSelected
+                          ? 'border-[var(--brand)] bg-[#eef2ff] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
+                          : 'border-[#dde2ef] bg-[#fbfdfc] hover:-translate-y-0.5 hover:border-[#aaa1f3] hover:bg-[#f4f1ff]'
                       }`}
                     >
                       <div className="flex w-full items-center justify-center rounded-xl bg-white/85 px-2 py-1.5 ring-1 ring-inset ring-slate-200/70">
-                        <EuroVisual value={denom} />
+                        <EuroVisual value={piece.denom} />
                       </div>
-                      <span className="text-[1.45rem] font-black leading-none tabular-nums text-[var(--brand-dark)]">
-                        {denom} €
+                      <span className="text-[1.4rem] font-black leading-none tabular-nums text-[var(--brand-dark)]">
+                        {piece.denom} €
                       </span>
-                      <small className="text-[0.92rem] font-extrabold text-[var(--muted)]">
-                        {exhausted ? 'Δόθηκαν όλα' : `Διαθέσιμα: ${remaining}`}
+                      <small
+                        className={`text-[0.88rem] font-extrabold ${
+                          isSelected ? 'text-[var(--brand-dark)]' : 'text-[var(--muted)]'
+                        }`}
+                      >
+                        {isSelected ? '✓ Επιλέχθηκε' : 'Πάτησε για πληρωμή'}
                       </small>
                     </button>
                   );
