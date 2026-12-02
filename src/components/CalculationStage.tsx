@@ -135,7 +135,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
     };
 
     return (
-      <section id="calculationStage" className="stage">
+      <section id="calculationStage" className="stage stage-focus-enter">
         <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2
@@ -159,7 +159,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
           </button>
         </div>
 
-        <div className="surface-shadow mx-auto max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7">
+        <div className="surface-shadow focus-panel mx-auto max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7">
           <div className="mb-5 divide-y divide-dashed divide-[#dde3ee] rounded-[14px] bg-[#f6f7fc] px-4 py-1.5">
             {chosenProducts.map((product) => {
               const qty = basket[product.name];

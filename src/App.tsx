@@ -63,7 +63,9 @@ export default function App() {
   const [restartOpen, setRestartOpen] = useState(false);
 
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusTopRef = useRef<HTMLDivElement>(null);
   const hasNavigatedRef = useRef(false);
+  const scrollTargetRef = useRef<'top' | 'step'>('step');
 
   const speechSupported =
     typeof window !== 'undefined' &&
@@ -101,9 +103,10 @@ export default function App() {
   }, [speechSupported]);
 
   const navigateToStage = useCallback(
-    (nextStage: Stage) => {
+    (nextStage: Stage, scrollTarget: 'top' | 'step' = 'step') => {
       stopSpeech();
       hasNavigatedRef.current = true;
+      scrollTargetRef.current = scrollTarget;
       setStage(nextStage);
     },
     [stopSpeech]
@@ -111,9 +114,17 @@ export default function App() {
 
   useEffect(() => {
     if (!hasNavigatedRef.current) return;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    const reducedMotion =
+      document.documentElement.classList.contains('simple-view') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const behavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+
     requestAnimationFrame(() => {
+      if (scrollTargetRef.current === 'top') {
+        window.scrollTo({ top: 0, behavior });
+      } else {
+        focusTopRef.current?.scrollIntoView({ behavior, block: 'start' });
+      }
       stageHeadingRef.current?.focus({ preventScroll: true });
     });
   }, [stage]);
@@ -218,35 +229,71 @@ export default function App() {
     setCalculationKey((k) => k + 1);
     setPaymentKey((k) => k + 1);
     setChangeKey((k) => k + 1);
-    navigateToStage('shop');
+    navigateToStage('shop', 'top');
   };
+
+  const isFocusMode = stage !== 'shop';
 
   return (
     <div className="flex min-h-screen flex-col">
-      <Header onRestartClick={() => setRestartOpen(true)} />
+      {!isFocusMode && <Header onRestartClick={() => setRestartOpen(true)} />}
 
-      <main className="mx-auto mt-6 mb-14 w-[min(1160px,calc(100%-28px))] flex-1 sm:w-[min(1160px,calc(100%-36px))]">
-        <AccessibilityPanel
-          largeText={largeText}
-          onToggleLargeText={setLargeText}
-          highContrast={highContrast}
-          onToggleHighContrast={setHighContrast}
-          simpleView={simpleView}
-          onToggleSimpleView={setSimpleView}
-          speechSupported={speechSupported}
-          speaking={speaking}
-          onToggleSpeak={handleToggleSpeak}
-          configLocked={configLocked}
-          paymentExtra={paymentExtra}
-          onPaymentExtraChange={setPaymentExtra}
-          products={products}
-          enabledProductIds={enabledProductIds}
-          onToggleProductEnabled={handleToggleProductEnabled}
-          onProductPriceChange={handleProductPriceChange}
-          caregiverNotice={caregiverNotice}
-        />
+      <main
+        className={`mx-auto mb-14 w-[min(1160px,calc(100%-28px))] flex-1 sm:w-[min(1160px,calc(100%-36px))] ${
+          isFocusMode ? 'mt-4 sm:mt-6' : 'mt-6'
+        }`}
+      >
+        {!isFocusMode && (
+          <AccessibilityPanel
+            largeText={largeText}
+            onToggleLargeText={setLargeText}
+            highContrast={highContrast}
+            onToggleHighContrast={setHighContrast}
+            simpleView={simpleView}
+            onToggleSimpleView={setSimpleView}
+            speechSupported={speechSupported}
+            speaking={speaking}
+            onToggleSpeak={handleToggleSpeak}
+            configLocked={configLocked}
+            paymentExtra={paymentExtra}
+            onPaymentExtraChange={setPaymentExtra}
+            products={products}
+            enabledProductIds={enabledProductIds}
+            onToggleProductEnabled={handleToggleProductEnabled}
+            onProductPriceChange={handleProductPriceChange}
+            caregiverNotice={caregiverNotice}
+          />
+        )}
 
-        <StepBar stage={stage} />
+        <div ref={focusTopRef} className="scroll-mt-4">
+          {isFocusMode && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5">
+              <span className="text-[1rem] font-black text-[var(--ink)]">
+                🛒 Το σουπερμάρκετ
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {speechSupported && (
+                  <button
+                    type="button"
+                    onClick={handleToggleSpeak}
+                    className="min-h-[42px] whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-3.5 py-1.5 text-[0.88rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0]"
+                  >
+                    {speaking ? '■ Σταμάτησε' : '🔊 Άκουσε τις οδηγίες'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRestartOpen(true)}
+                  className="min-h-[42px] whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-3.5 py-1.5 text-[0.88rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0]"
+                >
+                  ↻ Νέα αγορά
+                </button>
+              </div>
+            </div>
+          )}
+
+          <StepBar stage={stage} />
+        </div>
 
         {stage === 'shop' && (
           <ShopStage
@@ -305,6 +352,7 @@ export default function App() {
             ref={stage === 'change' ? stageHeadingRef : undefined}
             paid={paidAmount}
             total={basketTotal}
+            simpleView={simpleView}
             onBackToPayment={() => navigateToStage('payment')}
             onCompleteSuccess={() => navigateToStage('success')}
           />

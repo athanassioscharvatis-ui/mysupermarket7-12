@@ -7,8 +7,8 @@ interface SuccessStageProps {
 export const SuccessStage = forwardRef<HTMLHeadingElement, SuccessStageProps>(
   function SuccessStage({ onNewPurchase }, headingRef) {
     return (
-      <section id="successStage" className="stage">
-        <div className="surface-shadow mx-auto my-8 max-w-[620px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] px-7 py-12 text-center shadow-[0_18px_50px_rgba(38,49,88,0.09)]">
+      <section id="successStage" className="stage stage-focus-enter">
+        <div className="surface-shadow focus-panel mx-auto my-8 max-w-[620px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] px-7 py-12 text-center shadow-[0_18px_50px_rgba(38,49,88,0.09)]">
           <div
             className="mx-auto mb-5 grid h-[76px] w-[76px] place-items-center rounded-full bg-[var(--success)] text-[2.4rem] font-black text-white shadow-[0_10px_24px_rgba(21,128,61,0.2)]"
             aria-hidden="true"

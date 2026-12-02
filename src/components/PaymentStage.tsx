@@ -71,7 +71,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
     };
 
     return (
-      <section id="paymentStage" className="stage">
+      <section id="paymentStage" className="stage stage-focus-enter">
         <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2
@@ -96,7 +96,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
         </div>
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <div className="surface-shadow rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-6">
+          <div className="surface-shadow focus-panel rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-6">
             <h3 className="mb-3 text-[1.15rem] font-black">💶 Τα χρήματά σου</h3>
 
             <p className="mb-4 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-4 py-3 font-black">

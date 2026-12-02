@@ -12,12 +12,16 @@ import { EuroVisual } from './EuroVisual';
 interface ChangeStageProps {
   paid: number;
   total: number;
+  simpleView?: boolean;
   onBackToPayment: () => void;
   onCompleteSuccess: () => void;
 }
 
 export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
-  function ChangeStage({ paid, total, onBackToPayment, onCompleteSuccess }, headingRef) {
+  function ChangeStage(
+    { paid, total, simpleView = false, onBackToPayment, onCompleteSuccess },
+    headingRef
+  ) {
     const change = paid - total;
 
     const [changeOperation, setChangeOperation] = useState<Operation>(null);
@@ -36,6 +40,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
     const [madeSolved, setMadeSolved] = useState(false);
 
     const makeChangeRef = useRef<HTMLDivElement>(null);
+    const makeChangeHeadingRef = useRef<HTMLHeadingElement>(null);
 
     useEffect(() => {
       setChangeOperation(null);
@@ -157,12 +162,13 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       });
       setMadeSolved(false);
       requestAnimationFrame(() => {
+        const reducedMotion =
+          simpleView || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         makeChangeRef.current?.scrollIntoView({
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'auto'
-            : 'smooth',
+          behavior: reducedMotion ? 'auto' : 'smooth',
           block: 'start',
         });
+        makeChangeHeadingRef.current?.focus({ preventScroll: true });
       });
     };
 
@@ -218,7 +224,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
     };
 
     return (
-      <section id="changeStage" className="stage">
+      <section id="changeStage" className="stage stage-focus-enter">
         <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h2
@@ -242,7 +248,11 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
           </button>
         </div>
 
-        <div className="surface-shadow mx-auto max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7">
+        <div
+          className={`surface-shadow mx-auto max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7 ${
+            equationSolved && change > 0 ? 'opacity-90' : 'focus-panel'
+          }`}
+        >
           <details className="mb-5 rounded-xl border border-[#ddd6fe] bg-[#f7f5ff] px-4 py-3">
             <summary className="cursor-pointer font-black text-[var(--brand-dark)]">
               Δες ένα παράδειγμα
@@ -424,9 +434,15 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
         {equationSolved && change > 0 && (
           <div
             ref={makeChangeRef}
-            className="surface-shadow mx-auto mt-6 max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7"
+            className="surface-shadow focus-panel stage-focus-enter scroll-mt-4 mx-auto mt-6 max-w-[740px] rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-7"
           >
-            <h2 className="mb-1 text-[1.45rem] font-black">Σχημάτισε τα ρέστα</h2>
+            <h2
+              ref={makeChangeHeadingRef}
+              tabIndex={-1}
+              className="mb-1 text-[1.45rem] font-black"
+            >
+              Σχημάτισε τα ρέστα
+            </h2>
             <p className="mb-4 text-[var(--muted)]">
               Πάτησε στα χρήματα για να φτιάξεις ακριβώς το ποσό των ρέστων ({formatEuro(change)}).
             </p>
