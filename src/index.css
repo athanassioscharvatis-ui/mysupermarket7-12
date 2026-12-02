@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --ink: #1d2940;
+  --muted: #56637a;
+  --brand: #4263eb;
+  --brand-dark: #2c43a8;
+  --brand-soft: #eef1ff;
+  --accent-focus: #5b21b6;
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warn-bg: #fff7ed;
+  --warn-border: #fed7aa;
+  --warn-text: #9a3412;
+  --yellow: #f59e0b;
+  --line: #dfe4f0;
+  --surface: #ffffff;
+  --canvas: #f5f7fc;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+html.large-text {
+  font-size: 20px;
+}
+
+html.high-contrast {
+  --ink: #0f172a;
+  --muted: #334155;
+  --brand: #1e40af;
+  --brand-dark: #172554;
+  --brand-soft: #dbeafe;
+  --accent-focus: #3b0764;
+  --line: #64748b;
+  --canvas: #ffffff;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  background-color: var(--canvas);
+  font-family: 'Nunito', 'Trebuchet MS', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.6;
+  overflow-x: hidden;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex='-1']:focus-visible {
+  outline: 3px solid var(--accent-focus);
+  outline-offset: 3px;
+}
+
+html.simple-view .decorative-rings {
+  display: none;
+}
+
+html.simple-view .surface-shadow {
+  box-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
