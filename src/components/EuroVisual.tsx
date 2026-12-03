@@ -5,9 +5,33 @@ import cent10Img from '../assets/images/euro_10_cent_coin_1796286041436.jpg';
 import cent20Img from '../assets/images/euro_20_cent_coin_1796286061706.jpg';
 import cent50Img from '../assets/images/euro_50_cent_coin_1796286042306.jpg';
 
+type EuroVisualSize = 'default' | 'compact' | 'mini';
+
 interface EuroVisualProps {
   value: Denomination;
+  size?: EuroVisualSize;
 }
+
+const SIZE_CLASSES: Record<
+  EuroVisualSize,
+  { wrap: string; coin: string; note: string }
+> = {
+  default: {
+    wrap: 'flex h-[112px] w-full items-center justify-center',
+    coin: 'h-[106px] w-[106px]',
+    note: 'max-h-[106px] rounded-[7px]',
+  },
+  compact: {
+    wrap: 'flex h-[58px] w-full items-center justify-center',
+    coin: 'h-[54px] w-[54px]',
+    note: 'max-h-[54px] rounded-[5px]',
+  },
+  mini: {
+    wrap: 'flex h-[34px] w-[34px] shrink-0 items-center justify-center',
+    coin: 'h-[32px] w-[32px]',
+    note: 'max-h-[30px] rounded-[4px]',
+  },
+};
 
 const CENT_COIN_IMAGES: Record<CentDenomination, { src: string; scaleClass: string }> = {
   0.1: { src: cent10Img, scaleClass: 'scale-[1.24]' },
@@ -24,14 +48,17 @@ const BANKNOTE_IMAGES: Record<5 | 10 | 20 | 50, string> = {
   50: `${BASE}assets/aistudio/50euro_4059eb7b.jpg`,
 };
 
-export function EuroVisual({ value }: EuroVisualProps) {
+export function EuroVisual({ value, size = 'default' }: EuroVisualProps) {
   const uid = useId().replace(/:/g, '');
+  const dims = SIZE_CLASSES[size];
 
   if (value === 0.1 || value === 0.2 || value === 0.5) {
     const coin = CENT_COIN_IMAGES[value];
     return (
-      <div className="flex h-[112px] w-full items-center justify-center">
-        <div className="flex h-[106px] w-[106px] items-center justify-center overflow-hidden rounded-full bg-white">
+      <div className={dims.wrap}>
+        <div
+          className={`flex ${dims.coin} items-center justify-center overflow-hidden rounded-full bg-white`}
+        >
           <img
             src={coin.src}
             alt={`Κέρμα ${getDenominationSpeechLabel(value)}`}
@@ -72,9 +99,9 @@ export function EuroVisual({ value }: EuroVisualProps) {
     });
 
     return (
-      <div className="flex h-[112px] w-full items-center justify-center">
+      <div className={dims.wrap}>
         <svg
-          className="h-[106px] w-[106px] rounded-full drop-shadow-[0_5px_9px_rgba(24,34,56,0.28)]"
+          className={`${dims.coin} rounded-full drop-shadow-[0_5px_9px_rgba(24,34,56,0.28)]`}
           viewBox="0 0 120 120"
           role="img"
           aria-label={`Κέρμα ${value} ευρώ`}
@@ -148,11 +175,11 @@ export function EuroVisual({ value }: EuroVisualProps) {
   }
 
   return (
-    <div className="flex h-[112px] w-full items-center justify-center">
+    <div className={dims.wrap}>
       <img
         src={BANKNOTE_IMAGES[value]}
         alt={`Χαρτονόμισμα ${value} ευρώ`}
-        className="max-h-[106px] w-auto max-w-full rounded-[7px] border border-slate-900/15 object-contain shadow-[0_5px_12px_rgba(24,34,56,0.22)]"
+        className={`${dims.note} w-auto max-w-full border border-slate-900/15 object-contain shadow-[0_5px_12px_rgba(24,34,56,0.22)]`}
         draggable={false}
       />
     </div>

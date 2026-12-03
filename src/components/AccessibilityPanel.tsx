@@ -21,6 +21,7 @@ import type {
   WalletCounts,
   WalletOverpayMode,
 } from '../types/supermarket';
+import { EuroVisual } from './EuroVisual';
 import { ProductIllustration } from './ProductIllustration';
 import walletImg from '../assets/images/real_leather_wallet_1796287542052.jpg';
 
@@ -122,29 +123,6 @@ interface AccessibilityPanelProps {
   onProductPriceChange: (id: string, price: number) => void;
   caregiverNotice: string;
 }
-
-const WALLET_PRESETS: Array<{ label: string; wallet: WalletCounts }> = [
-  {
-    label: 'Μόνο 1×10 €',
-    wallet: { 0.1: 0, 0.2: 0, 0.5: 0, 1: 0, 2: 0, 5: 0, 10: 1, 20: 0, 50: 0 },
-  },
-  {
-    label: 'Μόνο 1×20 €',
-    wallet: { 0.1: 0, 0.2: 0, 0.5: 0, 1: 0, 2: 0, 5: 0, 10: 0, 20: 1, 50: 0 },
-  },
-  {
-    label: 'Μόνο 1×50 €',
-    wallet: { 0.1: 0, 0.2: 0, 0.5: 0, 1: 0, 2: 0, 5: 0, 10: 0, 20: 0, 50: 1 },
-  },
-  {
-    label: 'Ανάμεικτο (2 € + 5 € + 10 € + 20 €)',
-    wallet: { 0.1: 0, 0.2: 0, 0.5: 0, 1: 0, 2: 1, 5: 1, 10: 1, 20: 1, 50: 0 },
-  },
-  {
-    label: 'Ανάμεικτο με λεπτά',
-    wallet: { 0.1: 2, 0.2: 2, 0.5: 1, 1: 1, 2: 1, 5: 1, 10: 1, 20: 0, 50: 0 },
-  },
-];
 
 export function AccessibilityPanel({
   largeText,
@@ -373,20 +351,7 @@ export function AccessibilityPanel({
                 </span>
               </div>
 
-              <div className="mb-3 flex flex-wrap gap-2">
-                {WALLET_PRESETS.map((preset) => (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    onClick={() => onCustomWalletChange(preset.wallet)}
-                    className="min-h-[38px] rounded-lg border border-[var(--line)] bg-white px-3 py-1 text-[0.82rem] font-extrabold text-[var(--brand-dark)] transition hover:bg-[var(--brand-soft)]"
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
                 {DENOMINATIONS.map((denom) => {
                   const count = customWallet[denom] || 0;
                   const isCent = denom < 1;
@@ -398,7 +363,8 @@ export function AccessibilityPanel({
                         isCent && count > 0 ? 'border-[#eab308] bg-[#fefce8]/50' : 'border-[var(--line)]'
                       }`}
                     >
-                      <span className="text-[1rem] font-black tabular-nums text-[var(--brand-dark)]">
+                      <EuroVisual value={denom} size="compact" />
+                      <span className="text-[0.96rem] font-black tabular-nums text-[var(--brand-dark)]">
                         {formatEuro(denom)}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -478,13 +444,16 @@ export function AccessibilityPanel({
                         type="button"
                         aria-pressed={checked}
                         onClick={() => onToggleCashierAllowedCent(cent)}
-                        className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[0.88rem] font-extrabold transition ${
+                        className={`flex min-h-[48px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[0.88rem] font-extrabold transition ${
                           checked
                             ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand)]'
                             : 'border-[var(--line)] bg-[#f8f9fd] text-[var(--ink)] hover:bg-[#eef1f8]'
                         }`}
                       >
-                        <span>{formatEuro(cent)}</span>
+                        <span className="flex items-center gap-2">
+                          <EuroVisual value={cent} size="mini" />
+                          <span>{formatEuro(cent)}</span>
+                        </span>
                         <span className="text-[0.8rem] font-black">
                           {checked ? '✓ Ναι' : 'Όχι'}
                         </span>
