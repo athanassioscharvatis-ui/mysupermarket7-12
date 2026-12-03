@@ -4,7 +4,9 @@ import {
   DENOMINATIONS,
   findRedundantOverpayDenomination,
   formatEuro,
+  getDenominationSpeechLabel,
   sumMoneyCounts,
+  toCents,
 } from '../data/products';
 import type {
   Denomination,
@@ -13,6 +15,7 @@ import type {
   WalletOverpayMode,
 } from '../types/supermarket';
 import { EuroVisual } from './EuroVisual';
+import walletImg from '../assets/images/real_leather_wallet_1796287542052.jpg';
 
 interface PaymentStageProps {
   total: number;
@@ -70,7 +73,10 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
     const selectedSet = useMemo(() => new Set(selectedOrder), [selectedOrder]);
 
     const history = useMemo(
-      () => selectedOrder.map((id) => pieceById[id]).filter((d): d is Denomination => Boolean(d)),
+      () =>
+        selectedOrder
+          .map((id) => pieceById[id])
+          .filter((d): d is Denomination => d !== undefined),
       [selectedOrder, pieceById]
     );
 
@@ -84,7 +90,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
 
     const paid = sumMoneyCounts(counts);
     const walletTotal = sumMoneyCounts(wallet);
-    const walletInsufficient = walletTotal < total;
+    const walletInsufficient = toCents(walletTotal) < toCents(total);
 
     const walletAnalysis = useMemo(
       () => analyzeWalletForTarget(wallet, total),
@@ -118,14 +124,14 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
         });
         return;
       }
-      if (paid === 0) {
+      if (toCents(paid) === 0) {
         setFeedback({
           message: 'Διάλεξε πρώτα χρήματα από το πορτοφόλι σου.',
           good: false,
         });
         return;
       }
-      if (paid < total) {
+      if (toCents(paid) < toCents(total)) {
         setFeedback({
           message: `Έχεις επιλέξει ${formatEuro(paid)}. Δεν φτάνουν ακόμη για το κόστος των ${formatEuro(total)}. Πρόσθεσε κι άλλα χρήματα από το πορτοφόλι σου.`,
           good: false,
@@ -135,7 +141,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
       if (
         walletOverpayMode === 'correct' &&
         walletAnalysis.minPayable !== null &&
-        paid > walletAnalysis.minPayable
+        toCents(paid) > toCents(walletAnalysis.minPayable)
       ) {
         const redundant = findRedundantOverpayDenomination(counts, total);
         setFeedback({
@@ -152,7 +158,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
 
     return (
       <section id="paymentStage" className="stage stage-focus-enter">
-        <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="surface-shadow mb-5 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[var(--line)] bg-[var(--surface)] px-5 py-4 shadow-[0_10px_28px_rgba(38,49,88,0.06)] sm:flex-row sm:items-center sm:px-6">
           <div>
             <h2
               ref={headingRef}
@@ -161,7 +167,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
             >
               3. Πλήρωσε στο ταμείο
             </h2>
-            <p className="m-0 text-[var(--muted)]">
+            <p className="m-0 font-semibold text-[var(--muted)]">
               Διάλεξε χρήματα από το πορτοφόλι σου ώστε να φτάνουν για το κόστος της αγοράς.
             </p>
           </div>
@@ -169,7 +175,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
             type="button"
             onClick={onBackToCalculation}
             aria-label="Επιστροφή στον υπολογισμό χωρίς να χαθεί η πρόοδος"
-            className="min-h-[48px] w-full shrink-0 whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2.5 text-[0.95rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0] sm:w-auto"
+            className="min-h-[46px] w-full shrink-0 whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f8faff] px-4 py-2 text-[0.94rem] font-black text-[var(--brand-dark)] shadow-[0_2px_6px_rgba(38,49,88,0.05)] transition hover:border-[var(--brand)]/40 hover:bg-[var(--brand-soft)] sm:w-auto"
           >
             ← Πίσω στον υπολογισμό
           </button>
@@ -177,7 +183,18 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="surface-shadow focus-panel rounded-[20px] border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_18px_50px_rgba(38,49,88,0.09)] sm:p-6">
-            <h3 className="mb-3 text-[1.15rem] font-black">👛 Το πορτοφόλι σου</h3>
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-[52px] w-[66px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[var(--line)] bg-white p-1 shadow-[0_2px_6px_rgba(38,49,88,0.06)]">
+                <img
+                  src={walletImg}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-contain mix-blend-multiply"
+                  draggable={false}
+                />
+              </div>
+              <h3 className="m-0 text-[1.2rem] font-black">Το πορτοφόλι σου</h3>
+            </div>
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn-border)] bg-[var(--warn-bg)] px-4 py-3 font-black">
               <span>
@@ -212,12 +229,13 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
               >
                 {walletPieces.map((piece) => {
                   const isSelected = selectedSet.has(piece.id);
+                  const speechLabel = getDenominationSpeechLabel(piece.denom);
                   return (
                     <button
                       key={piece.id}
                       type="button"
                       aria-pressed={isSelected}
-                      aria-label={`${piece.denom} ευρώ${isSelected ? ' — επιλέχθηκε για πληρωμή' : ''}`}
+                      aria-label={`${speechLabel}${isSelected ? ' — επιλέχθηκε για πληρωμή' : ''}`}
                       onClick={() => handleTogglePiece(piece.id)}
                       className={`flex min-h-[185px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2.5 py-3.5 transition ${
                         isSelected
@@ -229,7 +247,7 @@ export const PaymentStage = forwardRef<HTMLHeadingElement, PaymentStageProps>(
                         <EuroVisual value={piece.denom} />
                       </div>
                       <span className="text-[1.4rem] font-black leading-none tabular-nums text-[var(--brand-dark)]">
-                        {piece.denom} €
+                        {formatEuro(piece.denom)}
                       </span>
                       <small
                         className={`text-[0.88rem] font-extrabold ${

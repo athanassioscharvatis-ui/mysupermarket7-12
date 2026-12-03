@@ -2,7 +2,11 @@ export type Stage = 'shop' | 'calculation' | 'payment' | 'change' | 'success';
 
 export type Operation = 'add' | 'subtract' | null;
 
-export type Denomination = 1 | 2 | 5 | 10 | 20 | 50;
+export type CentDenomination = 0.1 | 0.2 | 0.5;
+
+export type Denomination = CentDenomination | 1 | 2 | 5 | 10 | 20 | 50;
+
+export type CashierAllowedCents = Record<CentDenomination, boolean>;
 
 export type WalletOverpayMode = 'correct' | 'accept';
 

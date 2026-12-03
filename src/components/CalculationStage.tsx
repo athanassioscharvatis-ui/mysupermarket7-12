@@ -1,5 +1,10 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { formatRepeatedAddition, HINTS, isNonNegativeIntegerInput } from '../data/products';
+import {
+  formatRepeatedAddition,
+  HINTS,
+  parseEuroInput,
+  toCents,
+} from '../data/products';
 import type { FeedbackState, Operation, Product } from '../types/supermarket';
 import { ProductIllustration } from './ProductIllustration';
 
@@ -90,23 +95,23 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
         return;
       }
 
-      if (
-        termValues.some((v) => !isNonNegativeIntegerInput(v)) ||
-        !isNonNegativeIntegerInput(answerValue)
-      ) {
+      const parsedTerms = termValues.map(parseEuroInput);
+      const parsedAnswer = parseEuroInput(answerValue);
+
+      if (parsedTerms.some((v) => v === null) || parsedAnswer === null) {
         setFeedback({
-          message: 'Συμπλήρωσε όλες τις τιμές και το συνολικό κόστος με ολόκληρα ποσά σε ευρώ.',
+          message: 'Συμπλήρωσε όλες τις τιμές και το συνολικό κόστος σε ευρώ (π.χ. 3 ή 1,50).',
           good: false,
         });
         return;
       }
 
-      const enteredPrices = termValues.map((v) => Number(v.trim()));
-      const expectedPrices = expandedItems.map((item) => item.price);
-      const sortedEntered = [...enteredPrices].sort((a, b) => a - b);
-      const sortedExpected = [...expectedPrices].sort((a, b) => a - b);
+      const enteredCents = parsedTerms.map((v) => toCents(v as number));
+      const expectedCents = expandedItems.map((item) => toCents(item.price));
+      const sortedEntered = [...enteredCents].sort((a, b) => a - b);
+      const sortedExpected = [...expectedCents].sort((a, b) => a - b);
 
-      if (sortedEntered.some((price, index) => price !== sortedExpected[index])) {
+      if (sortedEntered.some((priceCents, index) => priceCents !== sortedExpected[index])) {
         setHintVisible(true);
         setFeedback({
           message: 'Έλεγξε τις τιμές που έγραψες. Βρες κάθε τιμή δίπλα στο προϊόν στο καλάθι.',
@@ -115,8 +120,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
         return;
       }
 
-      const answer = Number(answerValue.trim());
-      if (answer !== total) {
+      if (toCents(parsedAnswer) !== toCents(total)) {
         setHintVisible(true);
         setFeedback({
           message:
@@ -136,7 +140,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
 
     return (
       <section id="calculationStage" className="stage stage-focus-enter">
-        <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="surface-shadow mb-5 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[var(--line)] bg-[var(--surface)] px-5 py-4 shadow-[0_10px_28px_rgba(38,49,88,0.06)] sm:flex-row sm:items-center sm:px-6">
           <div>
             <h2
               ref={headingRef}
@@ -145,7 +149,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
             >
               2. Υπολόγισε πόσο κοστίζουν όλα
             </h2>
-            <p className="m-0 text-[var(--muted)]">
+            <p className="m-0 font-semibold text-[var(--muted)]">
               Πρόσθεσε τις τιμές των προϊόντων για να βρεις το συνολικό κόστος.
             </p>
           </div>
@@ -153,7 +157,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
             type="button"
             onClick={onBackToShop}
             aria-label="Επιστροφή στις αγορές χωρίς να χαθεί το καλάθι"
-            className="min-h-[48px] w-full shrink-0 whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2.5 text-[0.95rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0] sm:w-auto"
+            className="min-h-[46px] w-full shrink-0 whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f8faff] px-4 py-2 text-[0.94rem] font-black text-[var(--brand-dark)] shadow-[0_2px_6px_rgba(38,49,88,0.05)] transition hover:border-[var(--brand)]/40 hover:bg-[var(--brand-soft)] sm:w-auto"
           >
             ← Πίσω στις αγορές
           </button>
@@ -195,8 +199,17 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
               Δες ένα παράδειγμα
             </summary>
             <p className="mt-2 text-[0.96rem] leading-snug text-[var(--ink)]">
-              Αν ένα προϊόν κοστίζει 3 € και ένα άλλο 1 €, προσθέτουμε:{' '}
-              <strong>3 € + 1 € = 4 €</strong>.
+              {expandedItems.some((p) => toCents(p.price) % 100 !== 0) ? (
+                <>
+                  Αν ένα προϊόν κοστίζει 2,50 € και ένα άλλο 1,20 €, προσθέτουμε:{' '}
+                  <strong>2,50 € + 1,20 € = 3,70 €</strong>.
+                </>
+              ) : (
+                <>
+                  Αν ένα προϊόν κοστίζει 3 € και ένα άλλο 1 €, προσθέτουμε:{' '}
+                  <strong>3 € + 1 € = 4 €</strong>.
+                </>
+              )}
             </p>
           </details>
 
@@ -248,16 +261,16 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
                       </span>
                     )}
                     <input
-                      type="number"
-                      min={0}
-                      step={1}
-                      inputMode="numeric"
+                      type="text"
+                      inputMode="decimal"
                       placeholder="?"
                       aria-label={`Τιμή για ${product.name}, τεμάχιο ${index + 1}`}
                       value={termValues[index] ?? ''}
                       onChange={(e) => {
+                        const raw = e.target.value;
+                        if (!/^[0-9.,]*$/.test(raw)) return;
                         const next = [...termValues];
-                        next[index] = e.target.value;
+                        next[index] = raw;
                         setTermValues(next);
                         setSolved(false);
                       }}
@@ -270,15 +283,15 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
                 </span>
                 <input
                   id="totalAnswer"
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="?"
                   aria-label="Συνολικό κόστος σε ευρώ"
                   value={answerValue}
                   onChange={(e) => {
-                    setAnswerValue(e.target.value);
+                    const raw = e.target.value;
+                    if (!/^[0-9.,]*$/.test(raw)) return;
+                    setAnswerValue(raw);
                     setSolved(false);
                   }}
                   className="min-h-[64px] w-[114px] rounded-xl border-2 border-[var(--brand)] bg-white px-3 py-2 text-center text-[1.4rem] font-black tabular-nums text-[var(--brand-dark)]"

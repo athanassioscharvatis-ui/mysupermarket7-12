@@ -1,57 +1,45 @@
 import { useId } from 'react';
-import type { Denomination } from '../types/supermarket';
+import { getDenominationSpeechLabel } from '../data/products';
+import type { CentDenomination, Denomination } from '../types/supermarket';
+import cent10Img from '../assets/images/euro_10_cent_coin_1796286041436.jpg';
+import cent20Img from '../assets/images/euro_20_cent_coin_1796286061706.jpg';
+import cent50Img from '../assets/images/euro_50_cent_coin_1796286042306.jpg';
 
 interface EuroVisualProps {
   value: Denomination;
 }
 
-const NOTE_THEMES: Record<
-  5 | 10 | 20 | 50,
-  {
-    bg1: string;
-    bg2: string;
-    bg3: string;
-    accent: string;
-    arch: string;
-    emerald: string;
-  }
-> = {
-  5: {
-    bg1: '#e5e7eb',
-    bg2: '#cbd5e1',
-    bg3: '#94a3b8',
-    accent: '#475569',
-    arch: '#64748b',
-    emerald: '#059669',
-  },
-  10: {
-    bg1: '#fee2e2',
-    bg2: '#fca5a5',
-    bg3: '#f87171',
-    accent: '#b91c1c',
-    arch: '#991b1b',
-    emerald: '#047857',
-  },
-  20: {
-    bg1: '#dbeafe',
-    bg2: '#93c5fd',
-    bg3: '#60a5fa',
-    accent: '#1d4ed8',
-    arch: '#1e40af',
-    emerald: '#0d9488',
-  },
-  50: {
-    bg1: '#ffedd5',
-    bg2: '#fdba74',
-    bg3: '#fb923c',
-    accent: '#c2410c',
-    arch: '#9a3412',
-    emerald: '#059669',
-  },
+const CENT_COIN_IMAGES: Record<CentDenomination, { src: string; scaleClass: string }> = {
+  0.1: { src: cent10Img, scaleClass: 'scale-[1.24]' },
+  0.2: { src: cent20Img, scaleClass: 'scale-[1.30]' },
+  0.5: { src: cent50Img, scaleClass: 'scale-[1.36]' },
+};
+
+const BANKNOTE_IMAGES: Record<5 | 10 | 20 | 50, string> = {
+  5: '/assets/aistudio/5_____f731ab21.jpg',
+  10: '/assets/aistudio/10______dcea0dcb.jpg',
+  20: '/assets/aistudio/20_____fbc5da1a.jpeg',
+  50: '/assets/aistudio/50euro_4059eb7b.jpg',
 };
 
 export function EuroVisual({ value }: EuroVisualProps) {
   const uid = useId().replace(/:/g, '');
+
+  if (value === 0.1 || value === 0.2 || value === 0.5) {
+    const coin = CENT_COIN_IMAGES[value];
+    return (
+      <div className="flex h-[112px] w-full items-center justify-center">
+        <div className="flex h-[106px] w-[106px] items-center justify-center overflow-hidden rounded-full bg-white">
+          <img
+            src={coin.src}
+            alt={`Κέρμα ${getDenominationSpeechLabel(value)}`}
+            className={`h-full w-full object-contain mix-blend-multiply drop-shadow-[0_4px_8px_rgba(24,34,56,0.22)] ${coin.scaleClass}`}
+            draggable={false}
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (value === 1 || value === 2) {
     const isOne = value === 1;
@@ -157,99 +145,14 @@ export function EuroVisual({ value }: EuroVisualProps) {
     );
   }
 
-  const theme = NOTE_THEMES[value];
-  const bgId = `euro-bg-${value}-${uid}`;
-  const holoId = `euro-holo-${value}-${uid}`;
-  const emId = `euro-em-${value}-${uid}`;
-
   return (
     <div className="flex h-[112px] w-full items-center justify-center">
-      <svg
-        className="h-[102px] w-[196px] max-w-full rounded-[7px] border border-slate-900/15 shadow-[0_5px_12px_rgba(24,34,56,0.22)]"
-        viewBox="0 0 220 114"
-        role="img"
-        aria-label={`Χαρτονόμισμα ${value} ευρώ`}
-      >
-        <defs>
-          <linearGradient id={bgId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={theme.bg1} />
-            <stop offset="52%" stopColor={theme.bg2} />
-            <stop offset="100%" stopColor={theme.bg3} />
-          </linearGradient>
-          <linearGradient id={holoId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#e2e8f0" stopOpacity="0.9" />
-            <stop offset="35%" stopColor="#bae6fd" stopOpacity="0.85" />
-            <stop offset="70%" stopColor="#fde68a" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#cbd5e1" stopOpacity="0.9" />
-          </linearGradient>
-          <linearGradient id={emId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#34d399" />
-            <stop offset="50%" stopColor={theme.emerald} />
-            <stop offset="100%" stopColor="#064e3b" />
-          </linearGradient>
-        </defs>
-
-        <rect x="1.5" y="1.5" width="217" height="111" rx="7" fill={`url(#${bgId})`} stroke={theme.accent} strokeWidth="2" />
-        <rect x="6" y="6" width="208" height="102" rx="4" fill="none" stroke="#ffffff" strokeOpacity="0.65" strokeWidth="1" />
-
-        <rect x="14" y="13" width="26" height="17" rx="1.5" fill="#1e3a8a" />
-        <circle cx="27" cy="21.5" r="5" fill="none" stroke="#facc15" strokeWidth="1.3" strokeDasharray="1.3 1.3" />
-        <text x="45" y="21" fontFamily="Nunito, sans-serif" fontSize="6.2" fontWeight="900" fill={theme.accent}>
-          BCE ECB ЕЦБ EZB EKP
-        </text>
-        <text x="45" y="28" fontFamily="Nunito, sans-serif" fontSize="5.5" fontWeight="800" fill={theme.arch}>
-          ΕΚΤ EKB BĊE EBC
-        </text>
-
-        <g fill={theme.arch} opacity="0.32">
-          <path d="M84 94V52c0-15 11-26 26-26s26 11 26 26v42h-11V54c0-9-6-15-15-15s-15 6-15 15v40H84z" />
-          <path d="M98 94V58c0-7 5-12 12-12s12 5 12 12v36H98z" />
-          <rect x="76" y="92" width="68" height="5" rx="1" />
-        </g>
-
-        <rect x="178" y="8" width="18" height="98" fill={`url(#${holoId})`} opacity="0.82" />
-        <circle cx="187" cy="34" r="6" fill="none" stroke="#ffffff" strokeWidth="1.2" />
-        <text x="187" y="37" textAnchor="middle" fontFamily="Nunito, sans-serif" fontSize="8" fontWeight="900" fill={theme.accent}>
-          €
-        </text>
-        <circle cx="187" cy="78" r="6" fill="none" stroke="#ffffff" strokeWidth="1.2" />
-        <text x="187" y="81" textAnchor="middle" fontFamily="Nunito, sans-serif" fontSize="7" fontWeight="900" fill={theme.accent}>
-          {value}
-        </text>
-
-        <text
-          x="208"
-          y="34"
-          textAnchor="end"
-          fontFamily="Nunito, sans-serif"
-          fontSize="24"
-          fontWeight="900"
-          fill={theme.accent}
-          stroke="#ffffff"
-          strokeWidth="0.6"
-        >
-          {value}
-        </text>
-
-        <text
-          x="15"
-          y="96"
-          fontFamily="Nunito, sans-serif"
-          fontSize="30"
-          fontWeight="900"
-          fill={`url(#${emId})`}
-          stroke="#ffffff"
-          strokeWidth="0.7"
-        >
-          {value}
-        </text>
-        <text x="64" y="86" fontFamily="Nunito, sans-serif" fontSize="11" fontWeight="900" fill={theme.accent}>
-          EURO
-        </text>
-        <text x="64" y="97" fontFamily="Nunito, sans-serif" fontSize="10" fontWeight="900" fill={theme.arch}>
-          ΕΥΡΩ • ЕВРО
-        </text>
-      </svg>
+      <img
+        src={BANKNOTE_IMAGES[value]}
+        alt={`Χαρτονόμισμα ${value} ευρώ`}
+        className="max-h-[106px] w-auto max-w-full rounded-[7px] border border-slate-900/15 object-contain shadow-[0_5px_12px_rgba(24,34,56,0.22)]"
+        draggable={false}
+      />
     </div>
   );
 }

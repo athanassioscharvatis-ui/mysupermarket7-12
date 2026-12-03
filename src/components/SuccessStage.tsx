@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { formatEuro } from '../data/products';
+import { formatEuro, fromCents, toCents } from '../data/products';
 import type { Product } from '../types/supermarket';
 import { ProductIllustration } from './ProductIllustration';
 
@@ -27,7 +27,7 @@ export const SuccessStage = forwardRef<HTMLHeadingElement, SuccessStageProps>(
     headingRef
   ) {
     const purchasedProducts = allProducts.filter((p) => (basket[p.name] || 0) > 0);
-    const change = Math.max(0, paid - total);
+    const change = fromCents(Math.max(0, toCents(paid) - toCents(total)));
 
     return (
       <section id="successStage" className="stage stage-focus-enter">
@@ -80,7 +80,7 @@ export const SuccessStage = forwardRef<HTMLHeadingElement, SuccessStageProps>(
               <ul className="m-0 mb-3 list-none divide-y divide-dashed divide-[#e2e8f0] p-0">
                 {purchasedProducts.map((product) => {
                   const qty = basket[product.name];
-                  const subtotal = product.price * qty;
+                  const subtotal = fromCents(toCents(product.price) * qty);
                   return (
                     <li
                       key={product.id}

@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useState } from 'react';
-import { formatEuro, formatRepeatedAddition } from '../data/products';
+import { formatEuro, formatRepeatedAddition, toCents } from '../data/products';
 import type { BasketAction, Product } from '../types/supermarket';
 import { ProductIllustration } from './ProductIllustration';
 
@@ -12,9 +12,7 @@ interface ShopStageProps {
   activeBudget: number | null;
   shoppingListEnabled: boolean;
   shoppingList: Record<string, number>;
-  productLevel: number;
   simpleView: boolean;
-  onProductLevelChange: (level: number) => void;
   onAddProduct: (name: string) => void;
   onChangeQuantity: (name: string, delta: number) => void;
   onRemoveProduct: (name: string) => void;
@@ -32,9 +30,7 @@ export const ShopStage = forwardRef<HTMLHeadingElement, ShopStageProps>(function
     activeBudget,
     shoppingListEnabled,
     shoppingList,
-    productLevel,
     simpleView,
-    onProductLevelChange,
     onAddProduct,
     onChangeQuantity,
     onRemoveProduct,
@@ -51,7 +47,7 @@ export const ShopStage = forwardRef<HTMLHeadingElement, ShopStageProps>(function
 
   const chosenProducts = allProducts.filter((p) => (basket[p.name] || 0) > 0);
   const totalItems = Object.values(basket).reduce((sum, count) => sum + count, 0);
-  const isOverBudget = activeBudget !== null && basketTotal > activeBudget;
+  const isOverBudget = activeBudget !== null && toCents(basketTotal) > toCents(activeBudget);
 
   const listProducts = allProducts.filter((p) => (shoppingList[p.id] || 0) > 0);
   const hasActiveList = shoppingListEnabled && listProducts.length > 0;
@@ -108,49 +104,19 @@ export const ShopStage = forwardRef<HTMLHeadingElement, ShopStageProps>(function
 
   return (
     <section id="shopStage" className="stage">
-      <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h2
-            ref={headingRef}
-            tabIndex={-1}
-            className="mb-1 text-[clamp(1.65rem,3.2vw,2.35rem)] font-black tracking-[-0.035em] [text-wrap:balance]"
-          >
-            1. Διάλεξε τα προϊόντα σου
-          </h2>
-          <p className="m-0 text-[var(--muted)]">
-            {hasActiveList
-              ? 'Ακολούθησε τη λίστα αγορών και πάτησε «Προσθήκη».'
-              : 'Πάτησε «Προσθήκη» για κάθε προϊόν που θέλεις.'}
-          </p>
-        </div>
-
-        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center">
-          <label
-            htmlFor="productLevel"
-            className="grid gap-1 text-[0.84rem] font-extrabold text-[var(--ink)]"
-          >
-            Πόσα προϊόντα να βλέπω;
-            <select
-              id="productLevel"
-              value={productLevel}
-              onChange={(e) => onProductLevelChange(Number(e.target.value))}
-              className="min-h-[44px] rounded-[10px] border border-[#c8d0e0] bg-white px-3 py-1.5 text-[0.95rem] font-bold text-[var(--ink)]"
-            >
-              <option value={4}>4 προϊόντα</option>
-              <option value={6}>6 προϊόντα</option>
-              <option value={10}>10 προϊόντα</option>
-              <option value={13}>13 προϊόντα (όλα)</option>
-            </select>
-          </label>
-
-          <div
-            key={totalItems}
-            id="itemCount"
-            className="basket-pop self-start whitespace-nowrap rounded-lg border border-[var(--line)] bg-[var(--brand-soft)] px-3.5 py-2 text-[0.9rem] font-black tabular-nums text-[var(--brand-dark)] sm:self-end"
-          >
-            {totalItems} {totalItems === 1 ? 'τεμάχιο' : 'τεμάχια'}
-          </div>
-        </div>
+      <div className="surface-shadow mb-5 rounded-[20px] border border-[var(--line)] bg-[var(--surface)] px-5 py-4 shadow-[0_10px_28px_rgba(38,49,88,0.06)] sm:px-6">
+        <h2
+          ref={headingRef}
+          tabIndex={-1}
+          className="mb-1 text-[clamp(1.65rem,3.2vw,2.35rem)] font-black tracking-[-0.035em] [text-wrap:balance]"
+        >
+          1. Διάλεξε τα προϊόντα σου
+        </h2>
+        <p className="m-0 font-semibold text-[var(--muted)]">
+          {hasActiveList
+            ? 'Ακολούθησε τη λίστα αγορών και πάτησε «Προσθήκη».'
+            : 'Πάτησε «Προσθήκη» για κάθε προϊόν που θέλεις.'}
+        </p>
       </div>
 
       {hasActiveList && (
@@ -221,10 +187,10 @@ export const ShopStage = forwardRef<HTMLHeadingElement, ShopStageProps>(function
         </div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div
           className={`grid gap-3.5 ${
-            simpleView ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'
+            simpleView ? 'grid-cols-1' : 'grid-cols-1 xl:grid-cols-2'
           }`}
         >
           {visibleProducts.map((product) => {

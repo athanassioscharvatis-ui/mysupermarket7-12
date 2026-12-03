@@ -26,12 +26,16 @@ export function StepBar({ stage }: StepBarProps) {
 
   return (
     <nav
-      className="surface-shadow relative mb-6 rounded-[18px] border border-[var(--line)] bg-[var(--surface)] px-3 py-3 sm:px-6 sm:py-3.5 shadow-[0_8px_24px_rgba(37,67,77,0.04)]"
+      className="surface-shadow relative rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_10px_28px_rgba(29,41,64,0.06)] md:p-4"
       aria-label="Βήματα αγοράς"
     >
-      {/* Progress connector line behind step nodes on sm+ */}
+      <p className="mb-3 hidden text-[0.74rem] font-black uppercase tracking-[0.12em] text-[var(--muted)] md:block">
+        Πορεία αγοράς
+      </p>
+
+      {/* Mobile horizontal progress track */}
       <div
-        className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[28px] hidden h-1 overflow-hidden rounded-full bg-[#e6eaf5] sm:block"
+        className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[28px] h-1 overflow-hidden rounded-full bg-[#e6eaf5] md:hidden"
         aria-hidden="true"
       >
         <div
@@ -40,39 +44,70 @@ export function StepBar({ stage }: StepBarProps) {
         />
       </div>
 
-      <div className="relative z-10 grid grid-cols-4 gap-1 sm:gap-2">
-        {STEPS.map(({ step, label }) => {
-          const isCompleted = isAllDone || step < currentStep;
-          const isCurrent = !isAllDone && step === currentStep;
-          const isReached = isCompleted || isCurrent;
+      {/* Desktop vertical progress track on left */}
+      <div className="relative">
+        <div
+          className="pointer-events-none absolute bottom-[26px] left-[27px] top-[26px] hidden w-[3px] overflow-hidden rounded-full bg-[#e6eaf5] md:block"
+          aria-hidden="true"
+        >
+          <div
+            className="w-full rounded-full bg-gradient-to-b from-[var(--success)] to-[var(--brand)] transition-all duration-300"
+            style={{ height: `${progressPercent}%` }}
+          />
+        </div>
 
-          return (
-            <div
-              key={step}
-              aria-current={isCurrent ? 'step' : undefined}
-              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl p-1 text-center text-[0.76rem] font-extrabold transition-colors sm:text-[0.92rem] ${
-                isCompleted
-                  ? 'text-[var(--success)]'
-                  : isCurrent
-                    ? 'text-[var(--brand-dark)]'
-                    : 'text-[#7e8a9c]'
-              }`}
-            >
-              <b
-                className={`grid h-8 w-8 place-items-center rounded-full border-2 text-[0.9rem] font-black transition-all sm:h-9 sm:w-9 ${
-                  isCompleted
-                    ? 'border-[var(--success)] bg-[var(--success)] text-white shadow-[0_4px_10px_rgba(21,128,61,0.22)]'
-                    : isCurrent
-                      ? 'border-[var(--brand)] bg-[var(--brand)] text-white ring-4 ring-[var(--brand-soft)] shadow-[0_5px_12px_rgba(66,99,235,0.26)]'
-                      : 'border-[#dde3f0] bg-[#eef1f8] text-[#6b778c]'
+        <div className="relative z-10 grid grid-cols-4 gap-1 md:flex md:flex-col md:gap-2">
+          {STEPS.map(({ step, label }) => {
+            const isCompleted = isAllDone || step < currentStep;
+            const isCurrent = !isAllDone && step === currentStep;
+            const isReached = isCompleted || isCurrent;
+
+            return (
+              <div
+                key={step}
+                aria-current={isCurrent ? 'step' : undefined}
+                className={`flex flex-col items-center justify-center gap-1.5 rounded-xl px-1.5 py-1.5 text-center transition-colors md:flex-row md:justify-start md:gap-3 md:px-2.5 md:py-2.5 md:text-left ${
+                  isCurrent
+                    ? 'md:bg-[var(--brand-soft)]/80 md:ring-1 md:ring-[var(--brand)]/25'
+                    : isCompleted
+                      ? 'md:bg-[var(--success-soft)]/50'
+                      : ''
                 }`}
               >
-                {isCompleted ? '✓' : step}
-              </b>
-              <span className={isReached ? 'font-black' : ''}>{label}</span>
-            </div>
-          );
-        })}
+                <b
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-[0.88rem] font-black transition-all md:h-9 md:w-9 ${
+                    isCompleted
+                      ? 'border-[var(--success)] bg-[var(--success)] text-white shadow-[0_4px_10px_rgba(21,128,61,0.22)]'
+                      : isCurrent
+                        ? 'border-[var(--brand)] bg-[var(--brand)] text-white ring-4 ring-[var(--brand-soft)] shadow-[0_5px_12px_rgba(66,99,235,0.26)]'
+                        : 'border-[#dde3f0] bg-[#eef1f8] text-[#6b778c]'
+                  }`}
+                >
+                  {isCompleted ? '✓' : step}
+                </b>
+
+                <div className="min-w-0">
+                  <span className="hidden text-[0.72rem] font-extrabold text-[var(--muted)] md:block">
+                    Βήμα {step}
+                  </span>
+                  <span
+                    className={`block truncate text-[0.76rem] font-extrabold md:text-[0.95rem] ${
+                      isCompleted
+                        ? 'text-[var(--success)]'
+                        : isCurrent
+                          ? 'font-black text-[var(--brand-dark)]'
+                          : isReached
+                            ? 'text-[var(--ink)]'
+                            : 'text-[#7e8a9c]'
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </nav>
   );

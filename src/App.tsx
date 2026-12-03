@@ -8,11 +8,21 @@ import { RestartModal } from './components/RestartModal';
 import { ShopStage } from './components/ShopStage';
 import { StepBar } from './components/StepBar';
 import { SuccessStage } from './components/SuccessStage';
-import { DEFAULT_CUSTOM_WALLET, INITIAL_PRODUCTS, sumMoneyCounts } from './data/products';
+import {
+  DEFAULT_CASHIER_ALLOWED_CENTS,
+  DEFAULT_CUSTOM_WALLET,
+  formatEuro,
+  fromCents,
+  INITIAL_PRODUCTS,
+  sumMoneyCounts,
+  toCents,
+} from './data/products';
 import type {
   BasketAction,
   BudgetMode,
+  CashierAllowedCents,
   CashierFirstOfferMode,
+  CentDenomination,
   Product,
   Stage,
   WalletCounts,
@@ -51,10 +61,12 @@ export default function App() {
   );
   const [caregiverNotice, setCaregiverNotice] = useState('');
 
-  const [productLevel, setProductLevel] = useState<number>(13);
   const [walletOverpayMode, setWalletOverpayMode] = useState<WalletOverpayMode>('correct');
   const [cashierFirstOfferMode, setCashierFirstOfferMode] =
     useState<CashierFirstOfferMode>('random');
+  const [cashierAllowedCents, setCashierAllowedCents] = useState<CashierAllowedCents>(() => ({
+    ...DEFAULT_CASHIER_ALLOWED_CENTS,
+  }));
   const [customWallet, setCustomWallet] = useState<WalletCounts>(() => ({
     ...DEFAULT_CUSTOM_WALLET,
   }));
@@ -147,14 +159,21 @@ export default function App() {
   }, [stage]);
 
   const visibleProducts = useMemo(
-    () => products.filter((p) => enabledProductIds.has(p.id)).slice(0, productLevel),
-    [products, enabledProductIds, productLevel]
+    () => products.filter((p) => enabledProductIds.has(p.id)),
+    [products, enabledProductIds]
   );
 
   const basketTotal = useMemo(
-    () => products.reduce((sum, p) => sum + (basket[p.name] || 0) * p.price, 0),
+    () =>
+      fromCents(
+        products.reduce((sum, p) => sum + (basket[p.name] || 0) * toCents(p.price), 0)
+      ),
     [products, basket]
   );
+
+  const handleToggleCashierAllowedCent = (denom: CentDenomination) => {
+    setCashierAllowedCents((prev) => ({ ...prev, [denom]: !prev[denom] }));
+  };
 
   const activeBudget = useMemo<number | null>(() => {
     if (budgetMode === 'none') return null;
@@ -260,7 +279,7 @@ export default function App() {
       const extraParts: string[] = [];
       if (listItemsText) extraParts.push(`Λίστα αγορών: ${listItemsText}.`);
       if (activeBudget !== null) {
-        extraParts.push(`Προϋπολογισμός: μέχρι ${activeBudget} ευρώ.`);
+        extraParts.push(`Προϋπολογισμός: μέχρι ${formatEuro(activeBudget)}.`);
       }
       if (extraParts.length > 0) {
         subtitle = `${subtitle} ${extraParts.join(' ')}`;
@@ -292,160 +311,172 @@ export default function App() {
   const isFocusMode = stage !== 'shop';
 
   return (
-    <div className="flex min-h-screen flex-col border-4 border-[#05102d] bg-[#feadad] [border-style:groove]">
+    <div className="flex min-h-screen flex-col bg-[var(--canvas)]">
       {!isFocusMode && <Header onRestartClick={() => setRestartOpen(true)} />}
 
       <main
-        className={`mx-auto mb-14 w-[min(1160px,calc(100%-28px))] flex-1 sm:w-[min(1160px,calc(100%-36px))] ${
+        className={`mx-auto mb-14 w-[min(1260px,calc(100%-24px))] flex-1 sm:w-[min(1260px,calc(100%-36px))] ${
           isFocusMode ? 'mt-4 sm:mt-6' : 'mt-6'
         }`}
       >
-        {!isFocusMode && (
-          <AccessibilityPanel
-            largeText={largeText}
-            onToggleLargeText={setLargeText}
-            highContrast={highContrast}
-            onToggleHighContrast={setHighContrast}
-            simpleView={simpleView}
-            onToggleSimpleView={setSimpleView}
-            speechSupported={speechSupported}
-            speaking={speaking}
-            onToggleSpeak={handleToggleSpeak}
-            walletOverpayMode={walletOverpayMode}
-            onWalletOverpayModeChange={setWalletOverpayMode}
-            cashierFirstOfferMode={cashierFirstOfferMode}
-            onCashierFirstOfferModeChange={setCashierFirstOfferMode}
-            customWallet={customWallet}
-            onCustomWalletChange={setCustomWallet}
-            budgetMode={budgetMode}
-            onBudgetModeChange={setBudgetMode}
-            budgetLimit={budgetLimit}
-            onBudgetLimitChange={setBudgetLimit}
-            activeBudget={activeBudget}
-            shoppingListEnabled={shoppingListEnabled}
-            onToggleShoppingList={setShoppingListEnabled}
-            shoppingList={shoppingList}
-            onShoppingListChange={setShoppingList}
-            visibleProducts={visibleProducts}
-            products={products}
-            enabledProductIds={enabledProductIds}
-            onToggleProductEnabled={handleToggleProductEnabled}
-            onProductPriceChange={handleProductPriceChange}
-            caregiverNotice={caregiverNotice}
-          />
-        )}
-
-        <div ref={focusTopRef} className="scroll-mt-4">
-          {isFocusMode && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-4 py-2.5">
-              <span className="text-[1rem] font-black text-[var(--ink)]">
-                🛒 Το σουπερμάρκετ
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {speechSupported && (
+        <div
+          ref={focusTopRef}
+          className="scroll-mt-4 grid grid-cols-1 items-start gap-6 md:grid-cols-[248px_minmax(0,1fr)]"
+        >
+          <aside className="flex flex-col gap-3.5 md:sticky md:top-5">
+            {!isFocusMode ? (
+              <AccessibilityPanel
+                largeText={largeText}
+                onToggleLargeText={setLargeText}
+                highContrast={highContrast}
+                onToggleHighContrast={setHighContrast}
+                simpleView={simpleView}
+                onToggleSimpleView={setSimpleView}
+                speechSupported={speechSupported}
+                speaking={speaking}
+                onToggleSpeak={handleToggleSpeak}
+                walletOverpayMode={walletOverpayMode}
+                onWalletOverpayModeChange={setWalletOverpayMode}
+                cashierFirstOfferMode={cashierFirstOfferMode}
+                onCashierFirstOfferModeChange={setCashierFirstOfferMode}
+                cashierAllowedCents={cashierAllowedCents}
+                onToggleCashierAllowedCent={handleToggleCashierAllowedCent}
+                customWallet={customWallet}
+                onCustomWalletChange={setCustomWallet}
+                budgetMode={budgetMode}
+                onBudgetModeChange={setBudgetMode}
+                budgetLimit={budgetLimit}
+                onBudgetLimitChange={setBudgetLimit}
+                activeBudget={activeBudget}
+                shoppingListEnabled={shoppingListEnabled}
+                onToggleShoppingList={setShoppingListEnabled}
+                shoppingList={shoppingList}
+                onShoppingListChange={setShoppingList}
+                visibleProducts={visibleProducts}
+                products={products}
+                enabledProductIds={enabledProductIds}
+                onToggleProductEnabled={handleToggleProductEnabled}
+                onProductPriceChange={handleProductPriceChange}
+                caregiverNotice={caregiverNotice}
+              />
+            ) : (
+              <div className="surface-shadow rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3 shadow-[0_10px_28px_rgba(29,41,64,0.06)]">
+                <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
+                  <span className="text-[0.98rem] font-black text-[var(--ink)]">
+                    🛒 Το σουπερμάρκετ
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  {speechSupported && (
+                    <button
+                      type="button"
+                      onClick={handleToggleSpeak}
+                      className={`min-h-[42px] w-full whitespace-nowrap rounded-xl border px-3 py-1.5 text-[0.86rem] font-black transition ${
+                        speaking
+                          ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+                          : 'border-[var(--line)] bg-[#f4f6fc] text-[var(--ink)] hover:bg-[#e8ecf7]'
+                      }`}
+                    >
+                      {speaking ? '■ Σταμάτησε' : '🔊 Άκουσε τις οδηγίες'}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={handleToggleSpeak}
-                    className="min-h-[42px] whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-3.5 py-1.5 text-[0.88rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0]"
+                    onClick={() => setRestartOpen(true)}
+                    className="min-h-[42px] w-full whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f4f6fc] px-3 py-1.5 text-[0.86rem] font-black text-[var(--ink)] transition hover:bg-[#e8ecf7]"
                   >
-                    {speaking ? '■ Σταμάτησε' : '🔊 Άκουσε τις οδηγίες'}
+                    ↻ Νέα αγορά
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setRestartOpen(true)}
-                  className="min-h-[42px] whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-3.5 py-1.5 text-[0.88rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0]"
-                >
-                  ↻ Νέα αγορά
-                </button>
+                </div>
               </div>
+            )}
+
+            <StepBar stage={stage} />
+          </aside>
+
+          <div className="min-w-0">
+            {stage === 'shop' && (
+              <ShopStage
+                ref={stageHeadingRef}
+                visibleProducts={visibleProducts}
+                allProducts={products}
+                basket={basket}
+                basketHistory={basketHistory}
+                basketTotal={basketTotal}
+                activeBudget={activeBudget}
+                shoppingListEnabled={shoppingListEnabled}
+                shoppingList={shoppingList}
+                simpleView={simpleView}
+                onAddProduct={handleAddProduct}
+                onChangeQuantity={handleChangeQuantity}
+                onRemoveProduct={handleRemoveProduct}
+                onUndoProduct={handleUndoProduct}
+                onProceedToCalculation={() => {
+                  setCalculationKey((k) => k + 1);
+                  navigateToStage('calculation');
+                }}
+              />
+            )}
+
+            <div className={stage === 'calculation' ? '' : 'hidden'}>
+              <CalculationStage
+                key={calculationKey}
+                ref={stage === 'calculation' ? stageHeadingRef : undefined}
+                allProducts={products}
+                basket={basket}
+                total={basketTotal}
+                onBackToShop={() => navigateToStage('shop')}
+                onContinueToPayment={() => {
+                  setPaymentKey((k) => k + 1);
+                  navigateToStage('payment');
+                }}
+              />
             </div>
-          )}
 
-          <StepBar stage={stage} />
+            <div className={stage === 'payment' ? '' : 'hidden'}>
+              <PaymentStage
+                key={paymentKey}
+                ref={stage === 'payment' ? stageHeadingRef : undefined}
+                total={basketTotal}
+                walletOverpayMode={walletOverpayMode}
+                wallet={customWallet}
+                onBackToCalculation={() => navigateToStage('calculation')}
+                onBackToShop={() => navigateToStage('shop')}
+                onPaymentComplete={(paid) => {
+                  setPaidAmount(paid);
+                  setChangeKey((k) => k + 1);
+                  navigateToStage('change');
+                }}
+              />
+            </div>
+
+            <div className={stage === 'change' ? '' : 'hidden'}>
+              <ChangeStage
+                key={changeKey}
+                ref={stage === 'change' ? stageHeadingRef : undefined}
+                paid={paidAmount}
+                total={basketTotal}
+                simpleView={simpleView}
+                cashierFirstOfferMode={cashierFirstOfferMode}
+                cashierAllowedCents={cashierAllowedCents}
+                onBackToPayment={() => navigateToStage('payment')}
+                onCompleteSuccess={() => navigateToStage('success')}
+              />
+            </div>
+
+            {stage === 'success' && (
+              <SuccessStage
+                ref={stageHeadingRef}
+                allProducts={products}
+                basket={basket}
+                total={basketTotal}
+                paid={paidAmount}
+                simpleView={simpleView}
+                onNewPurchase={() => setRestartOpen(true)}
+              />
+            )}
+          </div>
         </div>
-
-        {stage === 'shop' && (
-          <ShopStage
-            ref={stageHeadingRef}
-            visibleProducts={visibleProducts}
-            allProducts={products}
-            basket={basket}
-            basketHistory={basketHistory}
-            basketTotal={basketTotal}
-            activeBudget={activeBudget}
-            shoppingListEnabled={shoppingListEnabled}
-            shoppingList={shoppingList}
-            productLevel={productLevel}
-            simpleView={simpleView}
-            onProductLevelChange={setProductLevel}
-            onAddProduct={handleAddProduct}
-            onChangeQuantity={handleChangeQuantity}
-            onRemoveProduct={handleRemoveProduct}
-            onUndoProduct={handleUndoProduct}
-            onProceedToCalculation={() => {
-              setCalculationKey((k) => k + 1);
-              navigateToStage('calculation');
-            }}
-          />
-        )}
-
-        <div className={stage === 'calculation' ? '' : 'hidden'}>
-          <CalculationStage
-            key={calculationKey}
-            ref={stage === 'calculation' ? stageHeadingRef : undefined}
-            allProducts={products}
-            basket={basket}
-            total={basketTotal}
-            onBackToShop={() => navigateToStage('shop')}
-            onContinueToPayment={() => {
-              setPaymentKey((k) => k + 1);
-              navigateToStage('payment');
-            }}
-          />
-        </div>
-
-        <div className={stage === 'payment' ? '' : 'hidden'}>
-          <PaymentStage
-            key={paymentKey}
-            ref={stage === 'payment' ? stageHeadingRef : undefined}
-            total={basketTotal}
-            walletOverpayMode={walletOverpayMode}
-            wallet={customWallet}
-            onBackToCalculation={() => navigateToStage('calculation')}
-            onBackToShop={() => navigateToStage('shop')}
-            onPaymentComplete={(paid) => {
-              setPaidAmount(paid);
-              setChangeKey((k) => k + 1);
-              navigateToStage('change');
-            }}
-          />
-        </div>
-
-        <div className={stage === 'change' ? '' : 'hidden'}>
-          <ChangeStage
-            key={changeKey}
-            ref={stage === 'change' ? stageHeadingRef : undefined}
-            paid={paidAmount}
-            total={basketTotal}
-            simpleView={simpleView}
-            cashierFirstOfferMode={cashierFirstOfferMode}
-            onBackToPayment={() => navigateToStage('payment')}
-            onCompleteSuccess={() => navigateToStage('success')}
-          />
-        </div>
-
-        {stage === 'success' && (
-          <SuccessStage
-            ref={stageHeadingRef}
-            allProducts={products}
-            basket={basket}
-            total={basketTotal}
-            paid={paidAmount}
-            simpleView={simpleView}
-            onNewPurchase={() => setRestartOpen(true)}
-          />
-        )}
       </main>
 
       <RestartModal
@@ -454,7 +485,7 @@ export default function App() {
         onConfirm={handleConfirmRestart}
       />
 
-      <footer className="px-5 pb-7 text-center text-[0.84rem] text-[#6d7a88]">
+      <footer className="px-5 pb-7 text-center text-[0.84rem] font-semibold text-[var(--muted)]">
         Εκπαιδευτική προσομοίωση · Δεν χρησιμοποιούνται πραγματικά χρήματα
       </footer>
     </div>

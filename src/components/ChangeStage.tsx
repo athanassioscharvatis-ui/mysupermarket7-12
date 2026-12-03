@@ -1,13 +1,18 @@
 import { forwardRef, useEffect, useRef, useState } from 'react';
 import {
   buildCashierChangeOffer,
+  DEFAULT_CASHIER_ALLOWED_CENTS,
   formatEuro,
+  fromCents,
+  getDenominationSpeechLabel,
   HINTS,
-  isNonNegativeIntegerInput,
+  parseEuroInput,
+  toCents,
   type CashierOffer,
   type CashierScenario,
 } from '../data/products';
 import type {
+  CashierAllowedCents,
   CashierFirstOfferMode,
   FeedbackState,
   Operation,
@@ -19,6 +24,7 @@ interface ChangeStageProps {
   total: number;
   simpleView?: boolean;
   cashierFirstOfferMode?: CashierFirstOfferMode;
+  cashierAllowedCents?: CashierAllowedCents;
   onBackToPayment: () => void;
   onCompleteSuccess: () => void;
 }
@@ -30,12 +36,14 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       total,
       simpleView = false,
       cashierFirstOfferMode = 'random',
+      cashierAllowedCents = DEFAULT_CASHIER_ALLOWED_CENTS,
       onBackToPayment,
       onCompleteSuccess,
     },
     headingRef
   ) {
-    const change = paid - total;
+    const change = fromCents(Math.max(0, toCents(paid) - toCents(total)));
+    const changeCents = toCents(change);
 
     const [changeOperation, setChangeOperation] = useState<Operation>(null);
     const [paidInput, setPaidInput] = useState('');
@@ -163,23 +171,23 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
         return;
       }
 
-      if (
-        !isNonNegativeIntegerInput(paidInput) ||
-        !isNonNegativeIntegerInput(costInput) ||
-        !isNonNegativeIntegerInput(answerInput)
-      ) {
+      const parsedPaid = parseEuroInput(paidInput);
+      const parsedCost = parseEuroInput(costInput);
+      const parsedAnswer = parseEuroInput(answerInput);
+
+      if (parsedPaid === null || parsedCost === null || parsedAnswer === null) {
         setChangeFeedback({
-          message: 'Συμπλήρωσε και τα τρία κουτάκια με ολόκληρα ποσά σε ευρώ.',
+          message: 'Συμπλήρωσε και τα τρία κουτάκια με ποσά σε ευρώ (π.χ. 3 ή 1,50).',
           good: false,
         });
         return;
       }
 
-      const enteredPaid = Number(paidInput.trim());
-      const enteredCost = Number(costInput.trim());
-      const enteredAnswer = Number(answerInput.trim());
-
-      if (enteredPaid !== paid || enteredCost !== total || enteredAnswer !== change) {
+      if (
+        toCents(parsedPaid) !== toCents(paid) ||
+        toCents(parsedCost) !== toCents(total) ||
+        toCents(parsedAnswer) !== changeCents
+      ) {
         setHintVisible(true);
         setChangeFeedback({
           message: 'Έλεγξε τα ποσά που πλήρωσες και το κόστος της αγοράς και αφαίρεσε σωστά.',
@@ -191,7 +199,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       resetHints();
       setEquationSolved(true);
 
-      if (change === 0) {
+      if (changeCents === 0) {
         resetCashierState(null);
         setChangeFeedback({
           message:
@@ -204,6 +212,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       const firstOffer = buildCashierChangeOffer(change, {
         forceScenario:
           cashierFirstOfferMode === 'random' ? undefined : cashierFirstOfferMode,
+        allowedCents: cashierAllowedCents,
       });
       setFirstOfferWasExact(firstOffer.scenario === 'exact');
       setUsedOfferedTotals([firstOffer.offeredTotal]);
@@ -243,18 +252,18 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
     const handleCheckCashierOffer = () => {
       if (!cashierOffer) return;
 
-      if (!isNonNegativeIntegerInput(cashierOfferedInput)) {
+      const parsedOffered = parseEuroInput(cashierOfferedInput);
+      if (parsedOffered === null) {
         setCashierHintVisible(true);
         setCashierFeedback({
-          message: 'Γράψε πρώτα πόσα € σου έδωσε ο ταμίας.',
+          message: 'Γράψε πρώτα πόσα € σου έδωσε ο ταμίας (π.χ. 3 ή 2,50).',
           good: false,
         });
         setCashierSolved(false);
         return;
       }
 
-      const enteredOffered = Number(cashierOfferedInput.trim());
-      if (enteredOffered !== cashierOffer.offeredTotal) {
+      if (toCents(parsedOffered) !== toCents(cashierOffer.offeredTotal)) {
         setCashierHintVisible(true);
         setCashierFeedback({
           message:
@@ -285,21 +294,21 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       }
 
       if (cashierOffer.scenario !== 'exact') {
-        if (!isNonNegativeIntegerInput(cashierDiffInput)) {
+        const parsedDiff = parseEuroInput(cashierDiffInput);
+        if (parsedDiff === null) {
           setCashierHintVisible(true);
           setCashierFeedback({
             message:
               cashierOffer.scenario === 'less'
-                ? 'Συμπλήρωσε πόσα € λείπουν από τα ρέστα.'
-                : 'Συμπλήρωσε πόσα € περισσεύουν από τα ρέστα.',
+                ? 'Συμπλήρωσε πόσα € λείπουν από τα ρέστα (π.χ. 1 ή 0,50).'
+                : 'Συμπλήρωσε πόσα € περισσεύουν από τα ρέστα (π.χ. 1 ή 0,50).',
             good: false,
           });
           setCashierSolved(false);
           return;
         }
 
-        const enteredDiff = Number(cashierDiffInput.trim());
-        if (enteredDiff !== cashierOffer.diff) {
+        if (toCents(parsedDiff) !== toCents(cashierOffer.diff)) {
           setCashierHintVisible(true);
           setCashierFeedback({
             message: `Βρες τη διαφορά ανάμεσα στα ${formatEuro(change)} (σωστά ρέστα) και στα ${formatEuro(cashierOffer.offeredTotal)} (ποσό ταμία).`,
@@ -334,16 +343,19 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       const nextOffer = buildCashierChangeOffer(change, {
         excludeExact: firstOfferWasExact,
         excludeTotals: usedOfferedTotals,
+        allowedCents: cashierAllowedCents,
       });
       setUsedOfferedTotals((prev) => [...prev, nextOffer.offeredTotal]);
       resetCashierState(nextOffer);
     };
 
-    const showCashierCheck = equationSolved && change > 0 && cashierOffer !== null;
+    const showCashierCheck = equationSolved && changeCents > 0 && cashierOffer !== null;
+    const anyCentsSelected =
+      cashierAllowedCents[0.1] || cashierAllowedCents[0.2] || cashierAllowedCents[0.5];
 
     return (
       <section id="changeStage" className="stage stage-focus-enter">
-        <div className="mb-5 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="surface-shadow mb-5 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[var(--line)] bg-[var(--surface)] px-5 py-4 shadow-[0_10px_28px_rgba(38,49,88,0.06)] sm:flex-row sm:items-center sm:px-6">
           <div>
             <h2
               ref={headingRef}
@@ -352,7 +364,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
             >
               4. Υπολόγισε και έλεγξε τα ρέστα
             </h2>
-            <p className="m-0 text-[var(--muted)]">
+            <p className="m-0 font-semibold text-[#178105]">
               Αφαίρεσε το κόστος από τα χρήματα που πλήρωσες και έλεγξε αν ο ταμίας σού έδωσε σωστά ρέστα.
             </p>
           </div>
@@ -360,7 +372,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
             type="button"
             onClick={onBackToPayment}
             aria-label="Επιστροφή στην πληρωμή χωρίς να χαθεί η επιλογή χρημάτων"
-            className="min-h-[48px] w-full shrink-0 whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f0f2f8] px-4 py-2.5 text-[0.95rem] font-black text-[var(--ink)] transition hover:bg-[#e5e8f0] sm:w-auto"
+            className="min-h-[46px] w-full shrink-0 whitespace-nowrap rounded-xl border border-[var(--line)] bg-[#f8faff] px-4 py-2 text-[0.94rem] font-black text-[var(--brand-dark)] shadow-[0_2px_6px_rgba(38,49,88,0.05)] transition hover:border-[var(--brand)]/40 hover:bg-[var(--brand-soft)] sm:w-auto"
           >
             ← Πίσω στην πληρωμή
           </button>
@@ -376,8 +388,29 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
               Δες ένα παράδειγμα
             </summary>
             <p className="mt-2 text-[0.96rem] leading-snug text-[var(--ink)]">
-              Αν πλήρωσα 10 € και η αγορά κόστισε 7 €, αφαιρώ:{' '}
-              <strong>10 € − 7 € = 3 €</strong> ρέστα.
+              {anyCentsSelected || changeCents % 100 !== 0 ? (
+                cashierAllowedCents[0.5] ? (
+                  <>
+                    Αν πλήρωσα 10 € και η αγορά κόστισε 7,50 €, αφαιρώ:{' '}
+                    <strong>10 € − 7,50 € = 2,50 €</strong> ρέστα (με κέρμα 0,50 €).
+                  </>
+                ) : cashierAllowedCents[0.2] ? (
+                  <>
+                    Αν πλήρωσα 10 € και η αγορά κόστισε 6,80 €, αφαιρώ:{' '}
+                    <strong>10 € − 6,80 € = 3,20 €</strong> ρέστα (με κέρμα 0,20 €).
+                  </>
+                ) : (
+                  <>
+                    Αν πλήρωσα 10 € και η αγορά κόστισε 6,90 €, αφαιρώ:{' '}
+                    <strong>10 € − 6,90 € = 3,10 €</strong> ρέστα (με κέρμα 0,10 €).
+                  </>
+                )
+              ) : (
+                <>
+                  Αν πλήρωσα 10 € και η αγορά κόστισε 7 €, αφαιρώ:{' '}
+                  <strong>10 € − 7 € = 3 €</strong> ρέστα.
+                </>
+              )}
             </p>
           </details>
 
@@ -439,15 +472,15 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                 aria-label="Πράξη για τα ρέστα"
               >
                 <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="?"
                   aria-label="Ποσό που πλήρωσες σε ευρώ"
                   value={paidInput}
                   onChange={(e) => {
-                    setPaidInput(e.target.value);
+                    const raw = e.target.value;
+                    if (!/^[0-9.,]*$/.test(raw)) return;
+                    setPaidInput(raw);
                     setEquationSolved(false);
                     resetCashierState(null);
                   }}
@@ -457,15 +490,15 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                   −
                 </span>
                 <input
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="?"
                   aria-label="Κόστος αγοράς σε ευρώ"
                   value={costInput}
                   onChange={(e) => {
-                    setCostInput(e.target.value);
+                    const raw = e.target.value;
+                    if (!/^[0-9.,]*$/.test(raw)) return;
+                    setCostInput(raw);
                     setEquationSolved(false);
                     resetCashierState(null);
                   }}
@@ -476,15 +509,15 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                 </span>
                 <input
                   id="changeAnswer"
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="?"
                   aria-label="Ρέστα σε ευρώ"
                   value={answerInput}
                   onChange={(e) => {
-                    setAnswerInput(e.target.value);
+                    const raw = e.target.value;
+                    if (!/^[0-9.,]*$/.test(raw)) return;
+                    setAnswerInput(raw);
                     setEquationSolved(false);
                     resetCashierState(null);
                   }}
@@ -503,7 +536,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
               Έλεγχος απάντησης
             </button>
 
-            {equationSolved && change === 0 && (
+            {equationSolved && changeCents === 0 && (
               <div className="flex flex-col items-start gap-2">
                 <button
                   type="button"
@@ -577,12 +610,13 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
             >
               {cashierOffer.items.map((denom, idx) => {
                 const isCounted = countedIndices.has(idx);
+                const speechLabel = getDenominationSpeechLabel(denom);
                 return (
                   <button
                     key={`${denom}-${idx}`}
                     type="button"
                     aria-pressed={isCounted}
-                    aria-label={`${denom} ευρώ${isCounted ? ' — μετρήθηκε' : ''}`}
+                    aria-label={`${speechLabel}${isCounted ? ' — μετρήθηκε' : ''}`}
                     onClick={() => handleToggleCountedItem(idx)}
                     className={`flex min-h-[175px] flex-col items-center justify-center gap-2 rounded-2xl border-2 px-2.5 py-3 transition ${
                       isCounted
@@ -594,7 +628,7 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                       <EuroVisual value={denom} />
                     </div>
                     <span className="text-[1.35rem] font-black leading-none tabular-nums text-[var(--brand-dark)]">
-                      {denom} €
+                      {formatEuro(denom)}
                     </span>
                     <small
                       className={`text-[0.88rem] font-extrabold ${
@@ -618,14 +652,14 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
               <div className="flex items-center gap-2.5">
                 <input
                   id="cashierOfferedTotal"
-                  type="number"
-                  min={0}
-                  step={1}
-                  inputMode="numeric"
+                  type="text"
+                  inputMode="decimal"
                   placeholder="?"
                   value={cashierOfferedInput}
                   onChange={(e) => {
-                    setCashierOfferedInput(e.target.value);
+                    const raw = e.target.value;
+                    if (!/^[0-9.,]*$/.test(raw)) return;
+                    setCashierOfferedInput(raw);
                     setCashierSolved(false);
                     setCashierFeedback(null);
                   }}
@@ -690,14 +724,14 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
                 <div className="flex items-center gap-2.5">
                   <input
                     id="cashierDiffInput"
-                    type="number"
-                    min={1}
-                    step={1}
-                    inputMode="numeric"
+                    type="text"
+                    inputMode="decimal"
                     placeholder="?"
                     value={cashierDiffInput}
                     onChange={(e) => {
-                      setCashierDiffInput(e.target.value);
+                      const raw = e.target.value;
+                      if (!/^[0-9.,]*$/.test(raw)) return;
+                      setCashierDiffInput(raw);
                       setCashierSolved(false);
                       setCashierFeedback(null);
                     }}

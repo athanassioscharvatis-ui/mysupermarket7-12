@@ -1,4 +1,10 @@
-import type { Denomination, Product, WalletCounts } from '../types/supermarket';
+import type {
+  CashierAllowedCents,
+  CentDenomination,
+  Denomination,
+  Product,
+  WalletCounts,
+} from '../types/supermarket';
 import yogurtImg from '../assets/images/product_yogurt_1796197960972.jpg';
 import deodorantImg from '../assets/images/product_deodorant_1796197961100.jpg';
 import padsImg from '../assets/images/product_pads_1796197961688.jpg';
@@ -110,7 +116,15 @@ export const INITIAL_PRODUCTS: Product[] = [
   },
 ];
 
-export const DENOMINATIONS: Denomination[] = [1, 2, 5, 10, 20, 50];
+export const CENT_DENOMINATIONS: CentDenomination[] = [0.1, 0.2, 0.5];
+
+export const DENOMINATIONS: Denomination[] = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50];
+
+export const DEFAULT_CASHIER_ALLOWED_CENTS: CashierAllowedCents = {
+  0.1: false,
+  0.2: false,
+  0.5: false,
+};
 
 export const HINTS = {
   total: [
@@ -127,6 +141,56 @@ export const HINTS = {
   ],
 } as const;
 
+export function toCents(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+export function fromCents(cents: number): number {
+  return Math.round(cents) / 100;
+}
+
+export function roundEuro(amount: number): number {
+  return fromCents(toCents(amount));
+}
+
+export function formatEuro(amount: number): string {
+  const cents = toCents(amount);
+  if (cents % 100 === 0) {
+    return `${cents / 100} €`;
+  }
+  return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+}
+
+export function formatEuroNumericText(amount: number): string {
+  const cents = toCents(amount);
+  if (cents % 100 === 0) {
+    return `${cents / 100}`;
+  }
+  return `${(cents / 100).toFixed(2).replace('.', ',')}`;
+}
+
+export function getDenominationSpeechLabel(denom: Denomination): string {
+  const cents = toCents(denom);
+  if (cents < 100) {
+    return `${cents} λεπτά`;
+  }
+  return `${cents / 100} ευρώ`;
+}
+
+export function parseEuroInput(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!/^\d+([.]\d{1,2})?$/.test(normalized)) {
+    return null;
+  }
+  const value = Number(normalized);
+  if (!Number.isFinite(value)) return null;
+  return roundEuro(value);
+}
+
+export function isValidEuroInput(raw: string): boolean {
+  return parseEuroInput(raw) !== null;
+}
+
 export type CashierScenario = 'exact' | 'less' | 'more';
 
 export interface CashierOffer {
@@ -136,17 +200,165 @@ export interface CashierOffer {
   items: Denomination[];
 }
 
-export function decomposeAmountToDenominations(amount: number): Denomination[] {
-  const result: Denomination[] = [];
-  let remaining = Math.max(0, Math.floor(amount));
-  const descending: Denomination[] = [50, 20, 10, 5, 2, 1];
-  for (const denom of descending) {
-    while (remaining >= denom) {
-      result.push(denom);
-      remaining -= denom;
+const EURO_ONLY_DESC: Denomination[] = [50, 20, 10, 5, 2, 1];
+const CENTS_DESC: CentDenomination[] = [0.5, 0.2, 0.1];
+
+function decomposeCentsRemainder(
+  remainderCents: number,
+  enabledCentValues: CentDenomination[]
+): CentDenomination[] | null {
+  if (remainderCents === 0) return [];
+  const pool = [...enabledCentValues].sort((a, b) => b - a);
+  if (pool.length === 0) return null;
+
+  const target = remainderCents;
+  // Find shortest combination preferring variety of enabled coins when tie
+  const dp: Array<CentDenomination[] | null> = Array(target + 1).fill(null);
+  dp[0] = [];
+
+  for (let s = 1; s <= target; s++) {
+    let best: CentDenomination[] | null = null;
+    for (const coin of pool) {
+      const c = toCents(coin);
+      if (s >= c && dp[s - c] !== null) {
+        const candidate = [...(dp[s - c] as CentDenomination[]), coin];
+        if (
+          best === null ||
+          candidate.length < best.length ||
+          (candidate.length === best.length &&
+            new Set(candidate).size > new Set(best).size)
+        ) {
+          best = candidate;
+        }
+      }
+    }
+    dp[s] = best;
+  }
+
+  return dp[target] ? [...(dp[target] as CentDenomination[])].sort((a, b) => b - a) : null;
+}
+
+function buildOneEuroBreakupOptions(enabledCents: CentDenomination[]): CentDenomination[][] {
+  const has10 = enabledCents.includes(0.1);
+  const has20 = enabledCents.includes(0.2);
+  const has50 = enabledCents.includes(0.5);
+
+  const options: CentDenomination[][] = [];
+  if (has50 && has20 && has10) {
+    options.push([0.5, 0.2, 0.2, 0.1]);
+  }
+  if (has50 && has20) {
+    options.push([0.5, 0.5], [0.2, 0.2, 0.2, 0.2, 0.2]);
+  }
+  if (has50 && has10) {
+    options.push([0.5, 0.1, 0.1, 0.1, 0.1, 0.1]);
+  }
+  if (has20 && has10) {
+    options.push([0.2, 0.2, 0.2, 0.2, 0.1, 0.1], [0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.1]);
+  }
+  if (options.length === 0) {
+    if (has50) options.push([0.5, 0.5]);
+    if (has20) options.push([0.2, 0.2, 0.2, 0.2, 0.2]);
+    if (has10) options.push([0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]);
+  }
+  return options;
+}
+
+export function decomposeAmountToDenominations(
+  amount: number,
+  allowedCents?: CashierAllowedCents
+): Denomination[] {
+  const totalCents = Math.max(0, toCents(amount));
+  if (totalCents === 0) return [];
+
+  const enabledCents: CentDenomination[] = allowedCents
+    ? CENTS_DESC.filter((c) => allowedCents[c])
+    : [];
+
+  let euroPartCents = Math.floor(totalCents / 100) * 100;
+  let centPartCents = totalCents % 100;
+
+  // When teacher enabled cent coins and amount is >= 1€ with exact whole euros,
+  // convert 1€ into enabled cent coins so those coins appear in cashier trays.
+  const oneEuroOptions = enabledCents.length > 0 ? buildOneEuroBreakupOptions(enabledCents) : [];
+  let chosenCentItems: CentDenomination[] = [];
+
+  if (centPartCents > 0) {
+    const primaryPool = enabledCents.length > 0 ? enabledCents : CENTS_DESC;
+    let decomposed = decomposeCentsRemainder(centPartCents, primaryPool);
+
+    // If e.g. remainder is 10c/30c and only 50c & 20c are enabled (20+20+20+50 = 110c), try borrowing 1€
+    if (!decomposed && euroPartCents >= 100 && primaryPool.length > 0) {
+      const withBorrowedEuro = decomposeCentsRemainder(centPartCents + 100, primaryPool);
+      if (withBorrowedEuro) {
+        euroPartCents -= 100;
+        decomposed = withBorrowedEuro;
+      }
+    }
+
+    // Fallback to all standard Euro cents if teacher subset alone cannot represent this remainder
+    if (!decomposed) {
+      decomposed = decomposeCentsRemainder(centPartCents, CENTS_DESC) ?? [];
+    }
+    chosenCentItems = decomposed;
+  } else if (euroPartCents >= 100 && oneEuroOptions.length > 0) {
+    // If both 50c and 20c are enabled (without 10c) and we have >= 2€, combine them in 2€ when possible
+    if (
+      enabledCents.includes(0.5) &&
+      enabledCents.includes(0.2) &&
+      !enabledCents.includes(0.1) &&
+      euroPartCents >= 200
+    ) {
+      euroPartCents -= 200;
+      chosenCentItems = [0.5, 0.5, 0.2, 0.2, 0.2, 0.2, 0.2];
+    } else {
+      euroPartCents -= 100;
+      chosenCentItems = oneEuroOptions[Math.floor(Math.random() * oneEuroOptions.length)];
     }
   }
-  return result;
+
+  const euroItems: Denomination[] = [];
+  let remainingEuro = Math.floor(euroPartCents / 100);
+  for (const denom of EURO_ONLY_DESC) {
+    const dInt = denom as number;
+    while (remainingEuro >= dInt) {
+      euroItems.push(denom);
+      remainingEuro -= dInt;
+    }
+  }
+
+  return [...euroItems, ...chosenCentItems];
+}
+
+function buildEnabledCentDiffsCents(enabledCents: CentDenomination[]): number[] {
+  if (enabledCents.length === 0) return [];
+  const has10 = enabledCents.includes(0.1);
+  const has20 = enabledCents.includes(0.2);
+  const has50 = enabledCents.includes(0.5);
+
+  const diffs = new Set<number>();
+  if (has10) {
+    diffs.add(10);
+    diffs.add(20);
+    diffs.add(30);
+    diffs.add(110);
+  }
+  if (has20) {
+    diffs.add(20);
+    diffs.add(40);
+    diffs.add(60);
+    diffs.add(120);
+  }
+  if (has50) {
+    diffs.add(50);
+    diffs.add(150);
+  }
+  if (has50 && has20) diffs.add(70);
+  if (has50 && has10) diffs.add(60);
+  if (has20 && has10) diffs.add(30);
+  if (has50 && has20 && has10) diffs.add(80);
+
+  return [...diffs].sort((a, b) => a - b);
 }
 
 export function buildCashierChangeOffer(
@@ -155,11 +367,24 @@ export function buildCashierChangeOffer(
     excludeExact?: boolean;
     forceScenario?: 'exact' | 'wrong';
     excludeTotals?: number[];
+    allowedCents?: CashierAllowedCents;
   }
 ): CashierOffer {
-  const excluded = new Set(options?.excludeTotals ?? []);
-  const baseScenarios: CashierScenario[] =
-    expectedChange >= 2 ? ['exact', 'less', 'more'] : ['exact', 'more'];
+  const expectedCents = Math.max(0, toCents(expectedChange));
+  const excludedCents = new Set((options?.excludeTotals ?? []).map(toCents));
+  const allowedCents = options?.allowedCents ?? DEFAULT_CASHIER_ALLOWED_CENTS;
+  const enabledCents = CENTS_DESC.filter((c) => allowedCents[c]);
+  const centDiffs = buildEnabledCentDiffsCents(enabledCents);
+  const useCentsInDiffs = enabledCents.length > 0;
+
+  const minAllowedPositiveTotalCents = useCentsInDiffs
+    ? Math.min(...enabledCents.map(toCents))
+    : 100;
+
+  const canBeLess = expectedCents > minAllowedPositiveTotalCents;
+  const baseScenarios: CashierScenario[] = canBeLess
+    ? ['exact', 'less', 'more']
+    : ['exact', 'more'];
 
   let allowedScenarios = baseScenarios;
   if (options?.forceScenario === 'exact') {
@@ -168,46 +393,74 @@ export function buildCashierChangeOffer(
     allowedScenarios = baseScenarios.filter((s) => s !== 'exact');
   }
 
+  const euroDiffsSmall = [100, 200, 300, 500];
+  const candidateDiffs = useCentsInDiffs
+    ? [...centDiffs, 100, 200]
+    : euroDiffsSmall;
+
+  const isRemainderCompatibleWithTeacherCents = (totalCents: number): boolean => {
+    const rem = totalCents % 100;
+    if (rem === 0) return true;
+    const pool = useCentsInDiffs ? enabledCents : CENTS_DESC;
+    return (
+      decomposeCentsRemainder(rem, pool) !== null ||
+      (totalCents >= 100 && decomposeCentsRemainder(rem + 100, pool) !== null)
+    );
+  };
+
   const getPrimaryForScenario = (scenario: CashierScenario): number[] => {
-    if (scenario === 'exact') return [expectedChange];
+    if (scenario === 'exact') return [expectedCents];
     if (scenario === 'less') {
-      return [1, 2, 3, 5]
-        .filter((d) => d < expectedChange)
-        .map((d) => expectedChange - d);
+      return candidateDiffs
+        .map((d) => expectedCents - d)
+        .filter((t) => t > 0 && isRemainderCompatibleWithTeacherCents(t));
     }
-    const moreDiffs = expectedChange <= 4 ? [1, 2] : [1, 2, 5];
-    return moreDiffs.map((d) => expectedChange + d);
+    const morePool = useCentsInDiffs
+      ? [...centDiffs, 100, 200]
+      : expectedCents <= 400
+        ? [100, 200]
+        : [100, 200, 500];
+    return morePool
+      .map((d) => expectedCents + d)
+      .filter((t) => isRemainderCompatibleWithTeacherCents(t));
   };
 
   const availablePrimary = allowedScenarios
     .map((scenario) => ({
       scenario,
-      totals: getPrimaryForScenario(scenario).filter((t) => !excluded.has(t)),
+      totals: getPrimaryForScenario(scenario).filter((t) => !excludedCents.has(t)),
     }))
     .filter((entry) => entry.totals.length > 0);
 
   let chosenScenario: CashierScenario = allowedScenarios[0];
-  let offeredTotal = expectedChange;
+  let offeredCents = expectedCents;
 
   if (availablePrimary.length > 0) {
     const picked =
       availablePrimary[Math.floor(Math.random() * availablePrimary.length)];
     chosenScenario = picked.scenario;
-    offeredTotal =
+    offeredCents =
       picked.totals[Math.floor(Math.random() * picked.totals.length)];
   } else {
-    // Expand gradually to larger differences so every example in the same purchase stays unique
-    const expanded: Array<{ scenario: CashierScenario; total: number }> = [];
+    const expanded: Array<{ scenario: CashierScenario; totalCents: number }> = [];
+    const stepCents = useCentsInDiffs ? 10 : 100;
 
     if (allowedScenarios.includes('less')) {
-      for (let t = expectedChange - 1; t >= 1; t--) {
-        if (!excluded.has(t)) expanded.push({ scenario: 'less', total: t });
+      for (let t = expectedCents - stepCents; t >= minAllowedPositiveTotalCents; t -= stepCents) {
+        if (!excludedCents.has(t) && isRemainderCompatibleWithTeacherCents(t)) {
+          expanded.push({ scenario: 'less', totalCents: t });
+        }
       }
     }
     if (allowedScenarios.includes('more')) {
-      for (const d of [3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30]) {
-        const t = expectedChange + d;
-        if (!excluded.has(t)) expanded.push({ scenario: 'more', total: t });
+      const extraOffsets = useCentsInDiffs
+        ? [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 250, 300, 400, 500, 700, 1000]
+        : [300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 3000];
+      for (const d of extraOffsets) {
+        const t = expectedCents + d;
+        if (!excludedCents.has(t) && isRemainderCompatibleWithTeacherCents(t)) {
+          expanded.push({ scenario: 'more', totalCents: t });
+        }
       }
     }
 
@@ -215,26 +468,32 @@ export function buildCashierChangeOffer(
       const pool = expanded.slice(0, Math.min(3, expanded.length));
       const picked = pool[Math.floor(Math.random() * pool.length)];
       chosenScenario = picked.scenario;
-      offeredTotal = picked.total;
+      offeredCents = picked.totalCents;
     } else {
-      let d = 1;
-      while (excluded.has(expectedChange + d)) {
-        d += 1;
+      let d = stepCents;
+      while (
+        excludedCents.has(expectedCents + d) ||
+        !isRemainderCompatibleWithTeacherCents(expectedCents + d)
+      ) {
+        d += stepCents;
       }
       chosenScenario = 'more';
-      offeredTotal = expectedChange + d;
+      offeredCents = expectedCents + d;
     }
   }
 
   return {
     scenario: chosenScenario,
-    offeredTotal,
-    diff: Math.abs(offeredTotal - expectedChange),
-    items: decomposeAmountToDenominations(offeredTotal),
+    offeredTotal: fromCents(offeredCents),
+    diff: fromCents(Math.abs(offeredCents - expectedCents)),
+    items: decomposeAmountToDenominations(fromCents(offeredCents), allowedCents),
   };
 }
 
 export const DEFAULT_CUSTOM_WALLET: WalletCounts = {
+  0.1: 0,
+  0.2: 0,
+  0.5: 0,
   1: 0,
   2: 0,
   5: 1,
@@ -243,45 +502,43 @@ export const DEFAULT_CUSTOM_WALLET: WalletCounts = {
   50: 0,
 };
 
-export function formatEuro(amount: number): string {
-  return `${amount} €`;
-}
-
 export function formatRepeatedAddition(price: number, quantity: number): string {
   if (quantity <= 1) return formatEuro(price);
   return Array.from({ length: quantity }, () => formatEuro(price)).join(' + ');
 }
 
 export function sumMoneyCounts(counts: WalletCounts): number {
-  return DENOMINATIONS.reduce((sum, denom) => sum + denom * (counts[denom] || 0), 0);
-}
-
-export function isNonNegativeIntegerInput(raw: string): boolean {
-  const trimmed = raw.trim();
-  return /^\d+$/.test(trimmed);
+  const totalCents = DENOMINATIONS.reduce(
+    (sum, denom) => sum + toCents(denom) * (counts[denom] || 0),
+    0
+  );
+  return fromCents(totalCents);
 }
 
 export function analyzeWalletForTarget(
   wallet: WalletCounts,
   target: number
 ): { canPayExact: boolean; minPayable: number | null } {
-  if (target <= 0) return { canPayExact: true, minPayable: 0 };
-  const totalWallet = sumMoneyCounts(wallet);
-  if (totalWallet < target) return { canPayExact: false, minPayable: null };
+  const targetCents = toCents(target);
+  if (targetCents <= 0) return { canPayExact: true, minPayable: 0 };
 
-  const reachable = new Uint8Array(target);
+  const totalWalletCents = toCents(sumMoneyCounts(wallet));
+  if (totalWalletCents < targetCents) return { canPayExact: false, minPayable: null };
+
+  const reachable = new Uint8Array(targetCents);
   reachable[0] = 1;
-  let minPayable: number | null = null;
+  let minPayableCents: number | null = null;
 
   for (const denom of DENOMINATIONS) {
     const count = wallet[denom] || 0;
+    const denomCents = toCents(denom);
     for (let c = 0; c < count; c++) {
-      for (let s = target - 1; s >= 0; s--) {
+      for (let s = targetCents - 1; s >= 0; s--) {
         if (reachable[s]) {
-          const next = s + denom;
-          if (next >= target) {
-            if (minPayable === null || next < minPayable) {
-              minPayable = next;
+          const next = s + denomCents;
+          if (next >= targetCents) {
+            if (minPayableCents === null || next < minPayableCents) {
+              minPayableCents = next;
             }
           } else {
             reachable[next] = 1;
@@ -292,8 +549,8 @@ export function analyzeWalletForTarget(
   }
 
   return {
-    canPayExact: minPayable === target,
-    minPayable,
+    canPayExact: minPayableCents === targetCents,
+    minPayable: minPayableCents !== null ? fromCents(minPayableCents) : null,
   };
 }
 
@@ -301,10 +558,12 @@ export function findRedundantOverpayDenomination(
   counts: WalletCounts,
   total: number
 ): Denomination | null {
-  const paid = sumMoneyCounts(counts);
-  if (paid <= total) return null;
+  const paidCents = toCents(sumMoneyCounts(counts));
+  const totalCents = toCents(total);
+  if (paidCents <= totalCents) return null;
+
   for (const denom of DENOMINATIONS) {
-    if ((counts[denom] || 0) > 0 && paid - denom >= total) {
+    if ((counts[denom] || 0) > 0 && paidCents - toCents(denom) >= totalCents) {
       return denom;
     }
   }
@@ -317,24 +576,27 @@ export function buildRandomShoppingList(
 ): Record<string, number> {
   if (availableProducts.length === 0) return {};
 
+  const maxBudgetCents = maxBudget !== null ? toCents(maxBudget) : null;
   const pool = [...availableProducts].sort(() => Math.random() - 0.5);
   const list: Record<string, number> = {};
-  let runningCost = 0;
+  let runningCostCents = 0;
   const targetKinds = Math.min(pool.length, Math.random() < 0.5 ? 2 : 3);
 
   for (const product of pool) {
     if (Object.keys(list).length >= targetKinds) break;
-    if (maxBudget !== null && runningCost + product.price > maxBudget) {
+    const priceCents = toCents(product.price);
+    if (priceCents <= 0) continue;
+    if (maxBudgetCents !== null && runningCostCents + priceCents > maxBudgetCents) {
       continue;
     }
     const maxQty =
-      maxBudget !== null
-        ? Math.min(2, Math.floor((maxBudget - runningCost) / product.price))
+      maxBudgetCents !== null
+        ? Math.min(2, Math.floor((maxBudgetCents - runningCostCents) / priceCents))
         : 2;
     if (maxQty < 1) continue;
     const qty = maxQty >= 2 && Math.random() < 0.4 ? 2 : 1;
     list[product.id] = qty;
-    runningCost += qty * product.price;
+    runningCostCents += qty * priceCents;
   }
 
   return list;
