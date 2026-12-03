@@ -149,25 +149,85 @@ export function decomposeAmountToDenominations(amount: number): Denomination[] {
   return result;
 }
 
-export function buildCashierChangeOffer(expectedChange: number): CashierOffer {
-  const allowedScenarios: CashierScenario[] =
+export function buildCashierChangeOffer(
+  expectedChange: number,
+  options?: {
+    excludeExact?: boolean;
+    forceScenario?: 'exact' | 'wrong';
+    excludeTotals?: number[];
+  }
+): CashierOffer {
+  const excluded = new Set(options?.excludeTotals ?? []);
+  const baseScenarios: CashierScenario[] =
     expectedChange >= 2 ? ['exact', 'less', 'more'] : ['exact', 'more'];
-  const scenario =
-    allowedScenarios[Math.floor(Math.random() * allowedScenarios.length)];
 
+  let allowedScenarios = baseScenarios;
+  if (options?.forceScenario === 'exact') {
+    allowedScenarios = ['exact'];
+  } else if (options?.forceScenario === 'wrong' || options?.excludeExact) {
+    allowedScenarios = baseScenarios.filter((s) => s !== 'exact');
+  }
+
+  const getPrimaryForScenario = (scenario: CashierScenario): number[] => {
+    if (scenario === 'exact') return [expectedChange];
+    if (scenario === 'less') {
+      return [1, 2, 3, 5]
+        .filter((d) => d < expectedChange)
+        .map((d) => expectedChange - d);
+    }
+    const moreDiffs = expectedChange <= 4 ? [1, 2] : [1, 2, 5];
+    return moreDiffs.map((d) => expectedChange + d);
+  };
+
+  const availablePrimary = allowedScenarios
+    .map((scenario) => ({
+      scenario,
+      totals: getPrimaryForScenario(scenario).filter((t) => !excluded.has(t)),
+    }))
+    .filter((entry) => entry.totals.length > 0);
+
+  let chosenScenario: CashierScenario = allowedScenarios[0];
   let offeredTotal = expectedChange;
-  if (scenario === 'less') {
-    const possibleDiffs = [1, 2, 3, 5].filter((d) => d < expectedChange);
-    const diff = possibleDiffs[Math.floor(Math.random() * possibleDiffs.length)] || 1;
-    offeredTotal = expectedChange - diff;
-  } else if (scenario === 'more') {
-    const possibleDiffs = expectedChange <= 4 ? [1, 2] : [1, 2, 5];
-    const diff = possibleDiffs[Math.floor(Math.random() * possibleDiffs.length)] || 1;
-    offeredTotal = expectedChange + diff;
+
+  if (availablePrimary.length > 0) {
+    const picked =
+      availablePrimary[Math.floor(Math.random() * availablePrimary.length)];
+    chosenScenario = picked.scenario;
+    offeredTotal =
+      picked.totals[Math.floor(Math.random() * picked.totals.length)];
+  } else {
+    // Expand gradually to larger differences so every example in the same purchase stays unique
+    const expanded: Array<{ scenario: CashierScenario; total: number }> = [];
+
+    if (allowedScenarios.includes('less')) {
+      for (let t = expectedChange - 1; t >= 1; t--) {
+        if (!excluded.has(t)) expanded.push({ scenario: 'less', total: t });
+      }
+    }
+    if (allowedScenarios.includes('more')) {
+      for (const d of [3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 25, 30]) {
+        const t = expectedChange + d;
+        if (!excluded.has(t)) expanded.push({ scenario: 'more', total: t });
+      }
+    }
+
+    if (expanded.length > 0) {
+      const pool = expanded.slice(0, Math.min(3, expanded.length));
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      chosenScenario = picked.scenario;
+      offeredTotal = picked.total;
+    } else {
+      let d = 1;
+      while (excluded.has(expectedChange + d)) {
+        d += 1;
+      }
+      chosenScenario = 'more';
+      offeredTotal = expectedChange + d;
+    }
   }
 
   return {
-    scenario,
+    scenario: chosenScenario,
     offeredTotal,
     diff: Math.abs(offeredTotal - expectedChange),
     items: decomposeAmountToDenominations(offeredTotal),

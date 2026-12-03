@@ -6,6 +6,8 @@ export type Denomination = 1 | 2 | 5 | 10 | 20 | 50;
 
 export type WalletOverpayMode = 'correct' | 'accept';
 
+export type CashierFirstOfferMode = 'random' | 'exact' | 'wrong';
+
 export type BudgetMode = 'none' | 'wallet' | 'custom';
 
 export type WalletCounts = Partial<Record<Denomination, number>>;

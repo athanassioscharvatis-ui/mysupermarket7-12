@@ -7,6 +7,7 @@ import {
 } from '../data/products';
 import type {
   BudgetMode,
+  CashierFirstOfferMode,
   Denomination,
   Product,
   WalletCounts,
@@ -26,6 +27,8 @@ interface AccessibilityPanelProps {
   onToggleSpeak: () => void;
   walletOverpayMode: WalletOverpayMode;
   onWalletOverpayModeChange: (mode: WalletOverpayMode) => void;
+  cashierFirstOfferMode: CashierFirstOfferMode;
+  onCashierFirstOfferModeChange: (mode: CashierFirstOfferMode) => void;
   customWallet: WalletCounts;
   onCustomWalletChange: (wallet: WalletCounts) => void;
   budgetMode: BudgetMode;
@@ -67,6 +70,8 @@ export function AccessibilityPanel({
   onToggleSpeak,
   walletOverpayMode,
   onWalletOverpayModeChange,
+  cashierFirstOfferMode,
+  onCashierFirstOfferModeChange,
   customWallet,
   onCustomWalletChange,
   budgetMode,
@@ -259,7 +264,7 @@ export function AccessibilityPanel({
               })}
             </div>
 
-            <div className="mt-3.5 max-w-md">
+            <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
               <label
                 htmlFor="walletOverpayMode"
                 className="grid gap-1 text-[0.86rem] font-extrabold text-[var(--ink)]"
@@ -273,6 +278,25 @@ export function AccessibilityPanel({
                 >
                   <option value="correct">Να τον διορθώνει (να διαλέγει το μικρότερο ποσό)</option>
                   <option value="accept">Να το δέχεται (να παίρνει περισσότερα ρέστα)</option>
+                </select>
+              </label>
+
+              <label
+                htmlFor="cashierFirstOfferMode"
+                className="grid gap-1 text-[0.86rem] font-extrabold text-[var(--ink)]"
+              >
+                Ρέστα ταμία την 1η φορά (Βήμα 4)
+                <select
+                  id="cashierFirstOfferMode"
+                  value={cashierFirstOfferMode}
+                  onChange={(e) =>
+                    onCashierFirstOfferModeChange(e.target.value as CashierFirstOfferMode)
+                  }
+                  className="min-h-[44px] rounded-[10px] border border-[#c8d0e0] bg-white px-3 py-1.5 text-[0.95rem] font-bold text-[var(--ink)]"
+                >
+                  <option value="random">Τυχαία (σωστά ή λάθος ρέστα)</option>
+                  <option value="exact">Ναι — να δώσει σωστά ρέστα</option>
+                  <option value="wrong">Όχι — να δώσει λάθος ρέστα</option>
                 </select>
               </label>
             </div>

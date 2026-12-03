@@ -206,10 +206,10 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
               type="button"
               aria-pressed={selectedOperation === 'add'}
               onClick={() => handleSelectOperation('add')}
-              className={`min-h-[50px] flex-1 rounded-xl border-2 px-4 py-2.5 font-black transition ${
+              className={`min-h-[50px] flex-1 rounded-xl border-2 bg-[#32a46d] px-4 py-2.5 font-black text-white transition hover:brightness-95 ${
                 selectedOperation === 'add'
-                  ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
-                  : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  ? 'border-[#0f172a] ring-4 ring-[#32a46d]/35 shadow-md'
+                  : 'border-[#247a50]'
               }`}
             >
               ＋ Πρόσθεση
@@ -218,10 +218,10 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
               type="button"
               aria-pressed={selectedOperation === 'subtract'}
               onClick={() => handleSelectOperation('subtract')}
-              className={`min-h-[50px] flex-1 rounded-xl border-2 px-4 py-2.5 font-black transition ${
+              className={`min-h-[50px] flex-1 rounded-xl border-2 bg-[#de7b7b] px-4 py-2.5 font-black text-white transition hover:brightness-95 ${
                 selectedOperation === 'subtract'
-                  ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
-                  : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  ? 'border-[#0f172a] ring-4 ring-[#de7b7b]/35 shadow-md'
+                  : 'border-[#b95b5b]'
               }`}
             >
               − Αφαίρεση

@@ -7,20 +7,32 @@ import {
   type CashierOffer,
   type CashierScenario,
 } from '../data/products';
-import type { FeedbackState, Operation } from '../types/supermarket';
+import type {
+  CashierFirstOfferMode,
+  FeedbackState,
+  Operation,
+} from '../types/supermarket';
 import { EuroVisual } from './EuroVisual';
 
 interface ChangeStageProps {
   paid: number;
   total: number;
   simpleView?: boolean;
+  cashierFirstOfferMode?: CashierFirstOfferMode;
   onBackToPayment: () => void;
   onCompleteSuccess: () => void;
 }
 
 export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
   function ChangeStage(
-    { paid, total, simpleView = false, onBackToPayment, onCompleteSuccess },
+    {
+      paid,
+      total,
+      simpleView = false,
+      cashierFirstOfferMode = 'random',
+      onBackToPayment,
+      onCompleteSuccess,
+    },
     headingRef
   ) {
     const change = paid - total;
@@ -46,6 +58,8 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
     const [cashierHintIndex, setCashierHintIndex] = useState(0);
     const [cashierHintText, setCashierHintText] = useState('');
     const [cashierSolved, setCashierSolved] = useState(false);
+    const [firstOfferWasExact, setFirstOfferWasExact] = useState(false);
+    const [usedOfferedTotals, setUsedOfferedTotals] = useState<number[]>([]);
 
     const cashierCheckRef = useRef<HTMLDivElement>(null);
     const cashierHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -61,6 +75,10 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
       setCashierHintIndex(0);
       setCashierHintText('');
       setCashierSolved(false);
+      if (offer === null) {
+        setFirstOfferWasExact(false);
+        setUsedOfferedTotals([]);
+      }
     };
 
     useEffect(() => {
@@ -183,7 +201,13 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
         return;
       }
 
-      resetCashierState(buildCashierChangeOffer(change));
+      const firstOffer = buildCashierChangeOffer(change, {
+        forceScenario:
+          cashierFirstOfferMode === 'random' ? undefined : cashierFirstOfferMode,
+      });
+      setFirstOfferWasExact(firstOffer.scenario === 'exact');
+      setUsedOfferedTotals([firstOffer.offeredTotal]);
+      resetCashierState(firstOffer);
       setChangeFeedback({
         message: 'Σωστά! Τώρα έλεγξε τα ρέστα που σου έδωσε ο ταμίας.',
         good: true,
@@ -307,7 +331,12 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
     };
 
     const handleNewCashierTrial = () => {
-      resetCashierState(buildCashierChangeOffer(change));
+      const nextOffer = buildCashierChangeOffer(change, {
+        excludeExact: firstOfferWasExact,
+        excludeTotals: usedOfferedTotals,
+      });
+      setUsedOfferedTotals((prev) => [...prev, nextOffer.offeredTotal]);
+      resetCashierState(nextOffer);
     };
 
     const showCashierCheck = equationSolved && change > 0 && cashierOffer !== null;
@@ -375,10 +404,10 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
               type="button"
               aria-pressed={changeOperation === 'add'}
               onClick={() => handleSelectOperation('add')}
-              className={`min-h-[50px] flex-1 rounded-xl border-2 px-4 py-2.5 font-black transition ${
+              className={`min-h-[50px] flex-1 rounded-xl border-2 bg-[#32a46d] px-4 py-2.5 font-black text-white transition hover:brightness-95 ${
                 changeOperation === 'add'
-                  ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
-                  : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  ? 'border-[#0f172a] ring-4 ring-[#32a46d]/35 shadow-md'
+                  : 'border-[#247a50]'
               }`}
             >
               ＋ Πρόσθεση
@@ -387,10 +416,10 @@ export const ChangeStage = forwardRef<HTMLHeadingElement, ChangeStageProps>(
               type="button"
               aria-pressed={changeOperation === 'subtract'}
               onClick={() => handleSelectOperation('subtract')}
-              className={`min-h-[50px] flex-1 rounded-xl border-2 px-4 py-2.5 font-black transition ${
+              className={`min-h-[50px] flex-1 rounded-xl border-2 bg-[#de7b7b] px-4 py-2.5 font-black text-white transition hover:brightness-95 ${
                 changeOperation === 'subtract'
-                  ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-dark)] shadow-[inset_0_0_0_1px_var(--brand-dark)]'
-                  : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[#b7a4f5]'
+                  ? 'border-[#0f172a] ring-4 ring-[#de7b7b]/35 shadow-md'
+                  : 'border-[#b95b5b]'
               }`}
             >
               − Αφαίρεση

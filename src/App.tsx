@@ -12,6 +12,7 @@ import { DEFAULT_CUSTOM_WALLET, INITIAL_PRODUCTS, sumMoneyCounts } from './data/
 import type {
   BasketAction,
   BudgetMode,
+  CashierFirstOfferMode,
   Product,
   Stage,
   WalletCounts,
@@ -52,6 +53,8 @@ export default function App() {
 
   const [productLevel, setProductLevel] = useState<number>(13);
   const [walletOverpayMode, setWalletOverpayMode] = useState<WalletOverpayMode>('correct');
+  const [cashierFirstOfferMode, setCashierFirstOfferMode] =
+    useState<CashierFirstOfferMode>('random');
   const [customWallet, setCustomWallet] = useState<WalletCounts>(() => ({
     ...DEFAULT_CUSTOM_WALLET,
   }));
@@ -289,7 +292,7 @@ export default function App() {
   const isFocusMode = stage !== 'shop';
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col border-4 border-[#05102d] bg-[#feadad] [border-style:groove]">
       {!isFocusMode && <Header onRestartClick={() => setRestartOpen(true)} />}
 
       <main
@@ -310,6 +313,8 @@ export default function App() {
             onToggleSpeak={handleToggleSpeak}
             walletOverpayMode={walletOverpayMode}
             onWalletOverpayModeChange={setWalletOverpayMode}
+            cashierFirstOfferMode={cashierFirstOfferMode}
+            onCashierFirstOfferModeChange={setCashierFirstOfferMode}
             customWallet={customWallet}
             onCustomWalletChange={setCustomWallet}
             budgetMode={budgetMode}
@@ -424,6 +429,7 @@ export default function App() {
             paid={paidAmount}
             total={basketTotal}
             simpleView={simpleView}
+            cashierFirstOfferMode={cashierFirstOfferMode}
             onBackToPayment={() => navigateToStage('payment')}
             onCompleteSuccess={() => navigateToStage('success')}
           />
