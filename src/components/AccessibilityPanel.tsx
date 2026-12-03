@@ -63,16 +63,22 @@ function DecimalEuroInput({
         if (!/^[0-9.,]*$/.test(raw)) return;
         setDraft(raw);
         const parsed = parseEuroInput(raw);
-        if (parsed !== null && parsed >= min) {
+        if (parsed !== null && parsed >= min && toCents(parsed) % 10 === 0) {
           onCommit(parsed);
         }
       }}
       onBlur={() => {
         setFocused(false);
         const parsed = parseEuroInput(draft);
-        if (parsed !== null && parsed >= min) {
-          onCommit(parsed);
-          setDraft(formatEuroNumericText(parsed));
+        const minCents = toCents(min);
+        if (parsed !== null && toCents(parsed) >= minCents) {
+          const snappedCents = Math.max(
+            minCents,
+            Math.round(toCents(parsed) / 10) * 10
+          );
+          const snapped = fromCents(snappedCents);
+          onCommit(snapped);
+          setDraft(formatEuroNumericText(snapped));
         } else {
           setDraft(formatEuroNumericText(value));
         }
@@ -670,9 +676,12 @@ export function AccessibilityPanel({
 
             {/* 5. Products & Prices */}
             <div className="rounded-2xl border border-[var(--line)] bg-[#f8f9fd] p-4">
-              <h3 className="mb-3 text-[0.98rem] font-black text-[var(--ink)]">
+              <h3 className="mb-1 text-[0.98rem] font-black text-[var(--ink)]">
                 🛒 Προϊόντα & Τιμές καταστήματος
               </h3>
+              <p className="mt-0 mb-3 text-[0.82rem] font-semibold text-[var(--muted)]">
+                Οι τιμές δέχονται δεκαδικά ανά 0,10 € (π.χ. 1,50 ή 2,30).
+              </p>
 
               {caregiverNotice && (
                 <p
@@ -705,7 +714,7 @@ export function AccessibilityPanel({
                         tint={product.tint}
                         borderTint={product.borderTint}
                       />
-                      <span className="whitespace-nowrap text-[0.94rem] font-bold text-[var(--ink)]">
+                      <span className="break-words text-[0.94rem] font-bold leading-snug text-[var(--ink)]">
                         {product.name}
                       </span>
                       <DecimalEuroInput

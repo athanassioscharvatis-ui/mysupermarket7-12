@@ -15,11 +15,13 @@ const CENT_COIN_IMAGES: Record<CentDenomination, { src: string; scaleClass: stri
   0.5: { src: cent50Img, scaleClass: 'scale-[1.36]' },
 };
 
+const BASE = import.meta.env.BASE_URL;
+
 const BANKNOTE_IMAGES: Record<5 | 10 | 20 | 50, string> = {
-  5: '/assets/aistudio/5_____f731ab21.jpg',
-  10: '/assets/aistudio/10______dcea0dcb.jpg',
-  20: '/assets/aistudio/20_____fbc5da1a.jpeg',
-  50: '/assets/aistudio/50euro_4059eb7b.jpg',
+  5: `${BASE}assets/aistudio/5_____f731ab21.jpg`,
+  10: `${BASE}assets/aistudio/10______dcea0dcb.jpg`,
+  20: `${BASE}assets/aistudio/20_____fbc5da1a.jpeg`,
+  50: `${BASE}assets/aistudio/50euro_4059eb7b.jpg`,
 };
 
 export function EuroVisual({ value }: EuroVisualProps) {

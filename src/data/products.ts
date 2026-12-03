@@ -470,15 +470,26 @@ export function buildCashierChangeOffer(
       chosenScenario = picked.scenario;
       offeredCents = picked.totalCents;
     } else {
-      let d = stepCents;
-      while (
-        excludedCents.has(expectedCents + d) ||
-        !isRemainderCompatibleWithTeacherCents(expectedCents + d)
-      ) {
-        d += stepCents;
+      let foundFallback: number | null = null;
+      for (let attempt = 1; attempt <= 500; attempt++) {
+        const candidate = expectedCents + attempt * stepCents;
+        if (
+          !excludedCents.has(candidate) &&
+          isRemainderCompatibleWithTeacherCents(candidate)
+        ) {
+          foundFallback = candidate;
+          break;
+        }
+      }
+      if (foundFallback === null) {
+        let fallbackEuro = Math.max(100, Math.ceil(expectedCents / 100) * 100 + 100);
+        while (excludedCents.has(fallbackEuro)) {
+          fallbackEuro += 100;
+        }
+        foundFallback = fallbackEuro;
       }
       chosenScenario = 'more';
-      offeredCents = expectedCents + d;
+      offeredCents = foundFallback;
     }
   }
 

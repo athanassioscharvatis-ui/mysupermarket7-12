@@ -223,7 +223,7 @@ export const ShopStage = forwardRef<HTMLHeadingElement, ShopStageProps>(function
                   quantityBadge={qty}
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <div className="whitespace-nowrap text-[clamp(1.05rem,1.5vw,1.25rem)] font-black leading-tight text-[var(--ink)]">
+                  <div className="break-words text-[clamp(1.02rem,1.45vw,1.22rem)] font-black leading-tight text-[var(--ink)]">
                     {product.name}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -303,7 +303,7 @@ export const ShopStage = forwardRef<HTMLHeadingElement, ShopStageProps>(function
                         />
                         <div className="flex flex-col">
                           <span className="flex flex-wrap items-baseline gap-x-1 font-semibold text-[var(--ink)]">
-                            <span className="whitespace-nowrap">{product.name}</span>
+                            <span className="break-words">{product.name}</span>
                             <span>
                               · {qty} {qty === 1 ? 'τεμάχιο' : 'τεμάχια'}
                             </span>

@@ -48,7 +48,7 @@ const STAGE_INSTRUCTIONS: Record<Stage, { title: string; subtitle: string }> = {
   },
   success: {
     title: 'Η αγορά ολοκληρώθηκε!',
-    subtitle: 'Υπολόγισες το κόστος, πλήρωσες και σχημάτισες σωστά τα ρέστα.',
+    subtitle: 'Υπολόγισες το κόστος, πλήρωσες και έλεγξες σωστά τα ρέστα.',
   },
 };
 

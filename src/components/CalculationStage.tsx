@@ -182,7 +182,7 @@ export const CalculationStage = forwardRef<HTMLHeadingElement, CalculationStageP
                       borderTint={product.borderTint}
                     />
                     <span className="flex flex-wrap items-baseline gap-x-1 font-semibold text-[var(--ink)]">
-                      <span className="whitespace-nowrap">{product.name}</span>
+                      <span className="break-words">{product.name}</span>
                       <span>· {qty} {qty === 1 ? 'τεμάχιο' : 'τεμάχια'}</span>
                     </span>
                   </div>
